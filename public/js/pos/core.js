@@ -308,7 +308,7 @@
   // نموذج المنتج: جديد أو تعديل (ميزات 210 و211 و28)
   function productForm(p = null, preset = {}, onSaved) {
     const isNew = !p;
-    const d = p || { is_visible: true, in_dashboard: true, is_service: false, low_stock_threshold: 5, ...preset };
+    const d = p || { is_visible: true, in_dashboard: true, is_service: false, low_stock_threshold: 0, ...preset };
     const cats = S.boot.categories.map(c => `<option value="${c.id}" ${String(c.id) === String(d.category_id) ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
     const s = sheet({ title: isNew ? 'منتج جديد' : 'تعديل المنتج', wide: true, body: `<form class="f" novalidate>
         <div class="row" style="align-items:flex-start;flex-wrap:nowrap;gap:12px">
@@ -324,7 +324,7 @@
         ${fl('الباركود', `<div class="in-btn"><input name="barcode" dir="ltr" maxlength="64" value="${esc(d.barcode || '')}" placeholder="امسح أو اكتب أو ولّد"><button type="button" class="btn o" data-scanbc aria-label="مسح">${I.scan}</button><button type="button" class="btn o" data-gen>توليد</button></div>`)}
         <div class="f2">
           ${fl('القسم', `<select name="category_id"><option value="">بدون قسم</option>${cats}</select>`)}
-          ${fl('تنبيه عند كمية', `<input name="low_stock_threshold" type="number" inputmode="numeric" min="0" value="${d.low_stock_threshold ?? 5}">`)}
+          ${fl('تنبيه عند كمية', `<input name="low_stock_threshold" type="number" inputmode="numeric" min="0" value="${d.low_stock_threshold ?? 0}">`)}
         </div>
         <div class="ui-off" hidden>${tgl('is_visible', 'يظهر في المتجر', 'أوقفه لمنتج يُباع في المحل فقط — يبقى محسوباً في المخزون ورأس المال.', d.is_visible)}</div>
         ${tgl('in_dashboard', 'يظهر في لوحة التحكم', 'أوقفه ليظهر في نقطة البيع فقط ولا يظهر في منتجات لوحة تحكم المتجر.', d.in_dashboard)}

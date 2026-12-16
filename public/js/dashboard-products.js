@@ -629,7 +629,7 @@
     $('pePrice').value = p ? p.price : '';
     $('peSale').value = p?.sale_price ?? '';
     $('peStock').value = p ? p.stock_qty : 0;
-    $('peLow').value = p ? p.low_stock_threshold : 5;
+    $('peLow').value = p ? p.low_stock_threshold : 0;
     $('peSku').value = p?.sku || '';
     $('peWeight').value = p?.weight_kg ?? '';
     fillPos(p);

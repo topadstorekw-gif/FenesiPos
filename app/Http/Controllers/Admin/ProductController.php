@@ -453,7 +453,7 @@ class ProductController extends Controller
             'price' => $sale ? $d['sale_price'] : $d['price'],
             'compare_at_price' => $sale ? $d['price'] : null,
             'stock_qty' => (int) $d['stock_qty'],
-            'low_stock_threshold' => (int) ($d['low_stock_threshold'] ?? 5),
+            'low_stock_threshold' => (int) ($d['low_stock_threshold'] ?? 0),
             'weight_grams' => isset($d['weight_kg']) && $d['weight_kg'] !== '' ? (int) round($d['weight_kg'] * 1000) : null,
             'updated_at' => now(),
         ] + array_intersect_key($d, ['barcode' => 1, 'cost' => 1]);

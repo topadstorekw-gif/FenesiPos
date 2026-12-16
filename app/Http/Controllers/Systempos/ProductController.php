@@ -103,7 +103,7 @@ class ProductController extends Base
                 'compare_at_price' => $sale ? $d['price'] : null,
                 'cost' => $seesCost ? $d['cost'] : null,
                 'stock_qty' => 0,
-                'low_stock_threshold' => $d['low_stock_threshold'] ?? 5,
+                'low_stock_threshold' => $d['low_stock_threshold'] ?? 0,
                 'created_at' => now(), 'updated_at' => now(),
             ]);
             // الكمية الافتتاحية تُسجَّل كحركة مخزون بتكلفتها
