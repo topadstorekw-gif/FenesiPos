@@ -1858,7 +1858,8 @@ a.tr-who:hover, a.tr-ip:hover { text-decoration: underline; }
 /* ===== نقطة البيع والمخزون: مجموعة القائمة وزر الشريط العلوي (باقي التصميم في css/pos.css يُحمَّل عند الفتح) ===== */
 .nav.pos-grp .caret { width: 16px; height: 16px; margin-inline-start: auto; transition: transform .2s; opacity: .7; }
 .nav.pos-grp.open .caret { transform: rotate(180deg); }
-.pos-sub { display: flex; flex-direction: column; gap: 2px; margin: 0 0 4px; padding-inline-start: 10px; border-inline-start: 1px solid #2f3b4b; margin-inline-start: 20px; }
+/* صفحات نقطة البيع ظاهرة مباشرة في القائمة (بدون قائمة منسدلة) بين خطين فاصلين */
+.pos-sub { display: flex; flex-direction: column; gap: inherit; margin: 6px 0; padding: 6px 0; border-block: 1px solid #2f3b4b; }
 .nav.sub { padding: 8px 10px; font-size: 13px; color: #c3ccd6; }
 .nav.sub svg { width: 16px; height: 16px; }
 .top .pos-btn { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 19px; background: var(--btn); border: 1px solid #fcd200; color: #0f1111; font-weight: 700; white-space: nowrap; flex: none; }

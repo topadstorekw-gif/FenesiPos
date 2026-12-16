@@ -1,10 +1,10 @@
 // نقطة البيع والمخزون داخل لوحة التحكم — ملف صغير يُحمَّل دائماً:
-// يفتح/يغلق مجموعة «نقطة البيع والمخزون» في القائمة، ويوجّه روابط #pos/<الصفحة>/<id>،
+// صفحات «نقطة البيع والمخزون» ظاهرة مباشرة في القائمة، ويوجّه روابط #pos/<الصفحة>/<id>،
 // ويحمّل ملفات نقطة البيع (css/pos.css + js/pos/*.js) عند أول فتح فقط حتى لا تثقل اللوحة.
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
-  const sec = $('pos'), grp = $('posGrp'), sub = $('posSub');
+  const sec = $('pos'), sub = $('posSub');
   if (!sec) return;
   const FILES = ['barcode', 'scanner', 'core', 'money', 'reports', 'sell', 'sales', 'stock', 'used', 'extras'];
   // نفس رقم الإصدار الذي يضيفه build.sh لهذا الملف (?v=…) حتى يحمّل المتصفح النسخة الجديدة بعد كل تحديث
@@ -12,9 +12,8 @@
   const V = ver ? '?' + ver : '';
 
   // ===== مجموعة القائمة =====
-  const openGroup = on => { sub.hidden = !on; grp.setAttribute('aria-expanded', on ? 'true' : 'false'); grp.classList.toggle('open', on); };
-  try { openGroup(localStorage.getItem('pos-grp') === '1'); } catch (e) {}
-  grp.addEventListener('click', () => { const on = sub.hidden; openGroup(on); try { localStorage.setItem('pos-grp', on ? '1' : '0'); } catch (e) {} });
+  // صفحات نقطة البيع ظاهرة دائماً في القائمة (بدون قائمة منسدلة)
+  const openGroup = () => {};
   sub.addEventListener('click', e => {
     const b = e.target.closest('[data-pos]');
     if (!b) return;
