@@ -12,7 +12,7 @@
   }).catch(() => {});
 
   // ===== التنقل بين الصفحات =====
-  const TITLES = { home: 'الرئيسية', orders: 'الطلبات', products: 'المنتجات', categories: 'الأقسام', customers: 'العملاء', reviews: 'التقييمات', questions: 'أسئلة المنتجات', returns: 'الإرجاع والاستبدال', appmanage: 'التطبيق: تحكم وإحصاءات', coupons: 'الكوبونات والعروض', tracking: 'تتبع نشاط العملاء', payments: 'بوابات الدفع', notifications: 'الإشعارات', apppush: 'إشعارات التطبيق', backups: 'النسخ الاحتياطي', pages: 'الصفحات والفوتر', seo: 'SEO ومحركات البحث', storefront: 'واجهة المتجر', brands: 'العلامات التجارية', media: 'الوسائط', bio: 'صفحة Bio', changelog: 'سجل التحديثات', settings: 'الإعدادات', pos: 'نقطة البيع', developer: 'المطوّر' };
+  const TITLES = { home: 'الرئيسية', orders: 'الطلبات', products: 'المنتجات', categories: 'الأقسام', customers: 'العملاء', reviews: 'التقييمات', questions: 'أسئلة المنتجات', returns: 'الإرجاع والاستبدال', appmanage: 'التطبيق: تحكم وإحصاءات', coupons: 'الكوبونات والعروض', tracking: 'تتبع نشاط العملاء', payments: 'بوابات الدفع', notifications: 'الإشعارات', apppush: 'إشعارات التطبيق', backups: 'النسخ الاحتياطي', pages: 'الصفحات والفوتر', seo: 'SEO ومحركات البحث', storefront: 'واجهة المتجر', brands: 'العلامات التجارية', media: 'الوسائط', bio: 'صفحة Bio', changelog: 'التحديثات', settings: 'الإعدادات', pos: 'نقطة البيع', developer: 'المطوّر' };
   // أقسام قفلها المطوّر (من admin/auth/me ‏locks): تختفي للجميع عدا حساب المطوّر — DevLocked('orders') أو DevLocked('pos:sales')
   window.DevLocks = [];
   window.DevLocked = key => !(window.AdminMe && window.AdminMe.developer) && window.DevLocks.includes(key);

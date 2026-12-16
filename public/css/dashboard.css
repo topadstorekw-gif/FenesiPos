@@ -2197,3 +2197,4 @@ a.tr-who:hover, a.tr-ip:hover { text-decoration: underline; }
 .dev-list .sw-row { border-top: 1px solid var(--line); padding: 12px 0; }
 .dev-list .sw-row b { font-size: 14px; }
 .nav-dev { color: #7c3aed; }
+.cl-last-h { margin: 18px 2px 10px; font-size: 16px; }

@@ -1,10 +1,10 @@
-// لوحة التحكم ← سجل التحديثات: ما أُضيف للمتجر وتطبيق الجوال (GET admin/changelog من resources/changelog.json)
+// لوحة التحكم ← التحديثات: زر «حدّث المتجر» + آخر تحديث فقط (طلب المالك؛ GET admin/changelog من resources/changelog.json)
 (function () {
   const $ = id => document.getElementById(id);
   if (!$('clList')) return;
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const day = d => { const t = new Date(d + 'T12:00:00'); return isNaN(t) ? d : t.toLocaleDateString('ar-KW', { year: 'numeric', month: 'long', day: 'numeric' }); };
-  let entries = null, filter = 'all';
+  let entries = null;
 
   function card(e, latestApp) {
     const app = e.type === 'app';
@@ -30,8 +30,8 @@
   function draw() {
     if (!entries) return;
     const latestApp = (entries.find(e => e.type === 'app') || {}).id;
-    const list = entries.filter(e => filter === 'all' || e.type === filter);
-    $('clList').innerHTML = list.length ? list.map(e => card(e, latestApp)).join('') : '<p class="mut">لا توجد تحديثات.</p>';
+    // آخر تحديث فقط (القائمة القديمة حُذفت بطلب المالك)
+    $('clList').innerHTML = entries.length ? card(entries[0], latestApp) : '<p class="mut">لا توجد تحديثات.</p>';
   }
 
   // زر «حدّث المتجر» (للمالك): مفتاح GitHub + فحص + تحديث بضغطة
@@ -103,12 +103,6 @@
     catch (e) { $('clList').innerHTML = `<p class="ferr">${esc(e.message)}</p>`; }
   }
 
-  $('clFilter').addEventListener('click', ev => {
-    const b = ev.target.closest('[data-cl]'); if (!b) return;
-    filter = b.dataset.cl;
-    $('clFilter').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-    draw();
-  });
   const copy = async ev => {
     const b = ev.target.closest('[data-copy]'); if (!b) return;
     try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = '✓ تم النسخ'; }
