@@ -18,6 +18,7 @@ class DevLocks
 {
     /** أقسام القائمة الجانبية: المفتاح = data-v في dashboard.html */
     public const SECTIONS = [
+        'site' => 'واجهة المتجر للزوار (الموقع كامل: الصفحات والسلة والطلبات)',
         'orders' => 'الطلبات',
         'returns' => 'الإرجاع والاستبدال',
         'products' => 'المنتجات',
@@ -110,6 +111,12 @@ class DevLocks
         app(Settings::class)->set('dev_locks', ['locked' => $keys]);
 
         return $keys;
+    }
+
+    /** واجهة المتجر متوقفة؟ (النسخة نقطة بيع فقط) — Middleware StoreOff، ويشمل المطوّر */
+    public static function siteOff(): bool
+    {
+        return in_array('site', self::locked(), true);
     }
 
     public static function isDeveloper(?Admin $admin): bool

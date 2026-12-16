@@ -371,6 +371,8 @@
   // ===== أقسام قفلها المطوّر: إخفاء من القائمة (الكلاس dev-off يغلب hidden اللي تضعه ملفات الصفحات) =====
   function applyDevLocks(admin) {
     $('navDev').hidden = !admin.developer;
+    // واجهة المتجر متوقفة (قفل «site»): روابط «عرض في المتجر» تختفي للجميع حتى المطوّر
+    document.documentElement.classList.toggle('site-off', window.DevLocks.includes('site'));
     if (admin.developer) return;
     const off = el => el && el.classList.add('dev-off');
     window.DevLocks.forEach(k => {

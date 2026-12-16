@@ -88,7 +88,7 @@
           </div>
           <div class="cact">
             <button type="button" class="tg${p.is_visible ? ' on' : ''}" role="switch" aria-checked="${p.is_visible}" data-act="visible" aria-label="إظهار ${esc(p.name)} في المتجر"${canEdit ? '' : ' disabled'}></button>
-            <a class="cbtn" href="/p/${encodeURIComponent(p.slug)}" target="_blank" rel="noopener" aria-label="عرض ${esc(p.name)} في المتجر" title="عرض في المتجر">${ICON.view}</a>
+            <a class="cbtn store-link" href="/p/${encodeURIComponent(p.slug)}" target="_blank" rel="noopener" aria-label="عرض ${esc(p.name)} في المتجر" title="عرض في المتجر">${ICON.view}</a>
             ${canEdit ? `<button type="button" class="cbtn" data-act="quick" aria-label="تحرير سريع: ${esc(p.name)}" title="تحرير سريع (السعر والتكلفة والكمية وSKU)">${ICON.edit}</button>
             <button type="button" class="cbtn" data-act="dup" aria-label="نسخ ${esc(p.name)}" title="نسخ">${ICON.copy}</button>
             <button type="button" class="cbtn danger" data-act="del" aria-label="حذف ${esc(p.name)}" title="حذف">${ICON.del}</button>` : ''}

@@ -2211,3 +2211,4 @@ a.tr-who:hover, a.tr-ip:hover { text-decoration: underline; }
 #pedit .pe-cats input[type=checkbox], #pedit input[type=checkbox] { width: 22px; height: 22px; }
 #pedit .save-bar { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
 @media (max-width: 380px) { #pedit .pe-inrow { flex-wrap: wrap; } }
+.site-off .store-link { display: none !important; }
