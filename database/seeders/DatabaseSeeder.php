@@ -66,6 +66,9 @@ class DatabaseSeeder extends Seeder
     ];
 
     // [slug، الاسم، القسم، الماركة، الصورة، ظاهر؟، الخيارات: [sku، اسم الخيار، السعر، قبل الخصم، المخزون]]
+    /** منتجات وعلامة تجريبية عند التثبيت — موقفة في نسخة نقطة البيع */
+    private const SEED_DEMO = false;
+
     private const PRODUCTS = [
         ['red-magic-10-pro', 'ريد ماجيك 10 برو', 'gaming-phones', 'red-magic', 'images/cat-1.webp', true, [
             ['RM10P-BLU-512', 'أزرق / 512GB', 289, 319, 6],
@@ -109,9 +112,11 @@ class DatabaseSeeder extends Seeder
                 ]);
             }
 
-            DB::table('brands')->insertOrIgnore(['slug' => 'red-magic', 'name' => 'Red Magic']);
-
-            foreach (self::PRODUCTS as [$slug, $name, $cat, $brand, $img, $visible, $variants]) {
+            // FenesiPos نقطة بيع: لا منتجات تجريبية (كانت تدخل المخزون بكميات بدون تكلفة وتلخبط الجرد ورأس المال)
+            if (self::SEED_DEMO) {
+                DB::table('brands')->insertOrIgnore(['slug' => 'red-magic', 'name' => 'Red Magic']);
+            }
+            foreach (self::SEED_DEMO ? self::PRODUCTS : [] as [$slug, $name, $cat, $brand, $img, $visible, $variants]) {
                 if (DB::table('products')->where('slug', $slug)->exists()) {
                     continue;
                 }

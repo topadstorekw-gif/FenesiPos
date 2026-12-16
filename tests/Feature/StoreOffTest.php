@@ -52,6 +52,9 @@ class StoreOffTest extends TestCase
         $this->getJson('/api/admin/products')->assertOk();
         $this->getJson('/api/admin/auth/me')->assertJsonPath('locks', ['site']);
 
+        // لا إشعارات لتطبيق العملاء ولا تنبيهات توفر المنتج
+        $this->assertSame(0, app(\App\Services\AppPush::class)->runDue());
+
         // المطوّر يرجّع المتجر
         DevLocks::save([]);
         Settings::flushMemo();

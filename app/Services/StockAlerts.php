@@ -17,7 +17,7 @@ class StockAlerts
     public static function later(array $productIds): void
     {
         $ids = array_values(array_unique(array_filter(array_map('intval', $productIds))));
-        if ($ids && DB::table('stock_alerts')->whereIn('product_id', $ids)->exists()) {
+        if ($ids && ! DevLocks::siteOff() && DB::table('stock_alerts')->whereIn('product_id', $ids)->exists()) {
             dispatch(fn () => app(self::class)->send($ids))->afterResponse();
         }
         // نفس الشيء لتطبيق الجوال (إشعار على الجهاز)

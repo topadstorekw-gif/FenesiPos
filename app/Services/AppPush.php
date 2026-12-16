@@ -278,7 +278,8 @@ class AppPush
     /** يرسل الإشعارات المجدولة التي حان وقتها (من cron، أو تلقائياً عند فتح التطبيق أو اللوحة) */
     public function runDue(): int
     {
-        if (! \App\Support\Has::table('app_notifications')) {
+        // واجهة المتجر متوقفة (النسخة نقطة بيع فقط): لا إشعارات لتطبيق العملاء ولا تذكير سلة ولا نزول أسعار
+        if (! \App\Support\Has::table('app_notifications') || \App\Services\DevLocks::siteOff()) {
             return 0;
         }
         $ids = DB::table('app_notifications')->where('status', 'scheduled')->where('scheduled_at', '<=', now())->orderBy('scheduled_at')->limit(5)->pluck('id');
