@@ -108,6 +108,9 @@ Route::get('bio', [\App\Http\Controllers\Admin\BioController::class, 'show']);
 Route::put('bio', [\App\Http\Controllers\Admin\BioController::class, 'update'])->middleware('admin.role:owner,manager');
 Route::post('bio/preview', [\App\Http\Controllers\Admin\BioController::class, 'preview'])->middleware('throttle:120,1,bio');
 Route::get('changelog', [\App\Http\Controllers\Admin\ChangelogController::class, 'index']);
+// صفحة «المطوّر»: قفل أقسام اللوحة (حساب المطوّر فقط — الفحص داخل الكنترولر)
+Route::get('developer', [\App\Http\Controllers\Admin\DeveloperController::class, 'show']);
+Route::put('developer', [\App\Http\Controllers\Admin\DeveloperController::class, 'update'])->middleware('throttle:30,1,devlocks');
 // زر «حدّث المتجر» (المالك): مفتاح GitHub، فحص، تنزيل وتركيب، تحديث قاعدة البيانات، رجوع
 Route::middleware('admin.role:owner')->prefix('updater')->group(function () {
     Route::get('/', [\App\Http\Controllers\Admin\UpdaterController::class, 'show']);

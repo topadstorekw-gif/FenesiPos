@@ -145,7 +145,7 @@ class AuthController extends Controller
         $admin = $request->user('admin');
         $row = $request->attributes->get('mobile_session');
 
-        return response()->json(['admin' => $admin->toPublic(), 'permissions' => self::permissions($admin->role), 'session_id' => $row->id,
+        return response()->json(['admin' => $admin->toPublic(), 'permissions' => self::permissions($admin->role), 'session_id' => $row->id, 'locks' => \App\Services\DevLocks::locked(),
             'push' => ['prefs' => MobileSessions::prefs($row), 'registered' => (bool) $row->apns_token, 'server_ready' => app(\App\Services\Apns::class)->ready()]]);
     }
 

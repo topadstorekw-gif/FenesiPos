@@ -38,7 +38,7 @@ Route::middleware(['mobile.auth', 'throttle:240,1,mobile'])->group(function () {
     });
 
     // كل واجهات لوحة التحكم (نفس ملف لوحة الويب)
-    Route::prefix('admin')->group(base_path('routes/admin.php'));
+    Route::prefix('admin')->middleware(\App\Http\Middleware\DevLock::class)->group(base_path('routes/admin.php'));
 });
 
 Route::any('{any}', fn () => response()->json(['error' => ['message' => 'المسار غير موجود.']], 404))->where('any', '.*');

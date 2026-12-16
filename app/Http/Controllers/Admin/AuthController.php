@@ -166,7 +166,7 @@ class AuthController extends Controller
     {
         $admin = $request->user('admin');
 
-        return response()->json(['admin' => $admin->toPublic(), 'lock' => AdminLock::state($request, $admin)]);
+        return response()->json(['admin' => $admin->toPublic(), 'lock' => AdminLock::state($request, $admin), 'locks' => \App\Services\DevLocks::locked()]);
     }
 
     /** POST /api/admin/auth/ping  حركة من المدير (ضغط/كتابة/تمرير) تؤخر قفل اللوحة */

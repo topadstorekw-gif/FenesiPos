@@ -234,6 +234,9 @@
     // صفحة «المخزون» (home) حُذفت بطلب المالك: أي رابط قديم أو غير معروف يفتح شاشة البيع
     if (!views[name]) { location.replace('#pos/sell'); return; }
     const fn = views[name];
+    // صفحة قفلها المطوّر (صفحة «المطوّر» في اللوحة)
+    const devKey = 'pos:' + ({ sale: 'sales', customer: 'customers', 'product-sales': 'reports', activity: 'settings', cashiers: 'settings' }[name] || top);
+    if (window.DevLocked && window.DevLocked(devKey)) { setTitle('غير متاح'); v.innerHTML = emptyState('هذه الصفحة غير مفعّلة في نسختك.'); return; }
     const n = NAV.find(x => x.id === top);
     if (n && !allowed(n)) {
       if (S.pinUser?.role === 'cashier' && VIEWS.sell && name !== 'sell') { go('sell'); return; }

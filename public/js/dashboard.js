@@ -12,9 +12,13 @@
   }).catch(() => {});
 
   // ===== التنقل بين الصفحات =====
-  const TITLES = { home: 'الرئيسية', orders: 'الطلبات', products: 'المنتجات', categories: 'الأقسام', customers: 'العملاء', reviews: 'التقييمات', questions: 'أسئلة المنتجات', returns: 'الإرجاع والاستبدال', appmanage: 'التطبيق: تحكم وإحصاءات', coupons: 'الكوبونات والعروض', tracking: 'تتبع نشاط العملاء', payments: 'بوابات الدفع', notifications: 'الإشعارات', apppush: 'إشعارات التطبيق', backups: 'النسخ الاحتياطي', pages: 'الصفحات والفوتر', seo: 'SEO ومحركات البحث', storefront: 'واجهة المتجر', brands: 'العلامات التجارية', media: 'الوسائط', bio: 'صفحة Bio', changelog: 'سجل التحديثات', settings: 'الإعدادات', pos: 'نقطة البيع' };
+  const TITLES = { home: 'الرئيسية', orders: 'الطلبات', products: 'المنتجات', categories: 'الأقسام', customers: 'العملاء', reviews: 'التقييمات', questions: 'أسئلة المنتجات', returns: 'الإرجاع والاستبدال', appmanage: 'التطبيق: تحكم وإحصاءات', coupons: 'الكوبونات والعروض', tracking: 'تتبع نشاط العملاء', payments: 'بوابات الدفع', notifications: 'الإشعارات', apppush: 'إشعارات التطبيق', backups: 'النسخ الاحتياطي', pages: 'الصفحات والفوتر', seo: 'SEO ومحركات البحث', storefront: 'واجهة المتجر', brands: 'العلامات التجارية', media: 'الوسائط', bio: 'صفحة Bio', changelog: 'سجل التحديثات', settings: 'الإعدادات', pos: 'نقطة البيع', developer: 'المطوّر' };
+  // أقسام قفلها المطوّر (من admin/auth/me ‏locks): تختفي للجميع عدا حساب المطوّر — DevLocked('orders') أو DevLocked('pos:sales')
+  window.DevLocks = [];
+  window.DevLocked = key => !(window.AdminMe && window.AdminMe.developer) && window.DevLocks.includes(key);
   function closeSide() { $('side').classList.remove('open'); $('shade').classList.remove('on'); document.documentElement.classList.remove('side-open'); }
   function view(v, el) {
+    if (window.DevLocked(v) || (v === 'developer' && window.AdminMe && !window.AdminMe.developer)) { v = 'home'; el = document.querySelector('.nav[data-v="home"]'); }
     document.querySelectorAll('.view').forEach(s => { s.hidden = s.id !== v; });
     document.querySelectorAll('.nav').forEach(n => n.classList.toggle('on', el && el.classList.contains('nav') ? n === el : (v !== 'soon' && n.dataset.v === v && !n.dataset.go)));
     const title = v === 'soon' ? (el && el.dataset.title) || 'قريباً' : TITLES[v];
@@ -334,7 +338,7 @@
   // ===== التحقق من تسجيل دخول المدير =====
   const ROLES = { owner: 'المالك', manager: 'مدير', staff: 'موظف' };
   Api.get('admin/auth/me')
-    .then(({ admin, lock }) => {
+    .then(({ admin, lock, locks }) => {
       window.AdminLockState = lock || null;   // قفل اللوحة عند عدم الاستخدام (dashboard-lock.js)
       if (lock && lock.locked) root.classList.add('dash-locked');   // لا تظهر البيانات قبل رمز PIN
       $('meName').textContent = admin.name;
@@ -348,6 +352,8 @@
       applyReadonly();
       root.classList.remove('auth-pending');
       window.AdminMe = admin;
+      window.DevLocks = Array.isArray(locks) ? locks : [];
+      applyDevLocks(admin);
       try { sessionStorage.removeItem('mj-after-login'); } catch (e) { /* */ }
       checkSystem(admin);
       // ننتظر تحميل كل ملفات اللوحة حتى لا يفوت الحدث ملفاً تأخر تحميله (فتختفي أزرار مثل «إشعارات التطبيق»)
@@ -359,6 +365,21 @@
       try { if (location.hash.length > 1) sessionStorage.setItem('mj-after-login', JSON.stringify({ h: location.hash, t: Date.now() })); } catch (e) { /* */ }
       location.replace(loginUrl());
     });
+
+  // ===== أقسام قفلها المطوّر: إخفاء من القائمة (الكلاس dev-off يغلب hidden اللي تضعه ملفات الصفحات) =====
+  function applyDevLocks(admin) {
+    $('navDev').hidden = !admin.developer;
+    if (admin.developer) return;
+    const off = el => el && el.classList.add('dev-off');
+    window.DevLocks.forEach(k => {
+      if (k.startsWith('pos:')) { off(document.querySelector(`#posSub [data-pos="${k.slice(4)}"]`)); return; }
+      document.querySelectorAll(`.side [data-v="${k}"]`).forEach(off);
+      if (k === 'pos') { off($('posGrp')); off($('posSub')); off(document.querySelector('.pos-btn')); }
+    });
+    // صفحة مفتوحة من الرابط وهي مقفلة (أو صفحة المطوّر لغير المطوّر)
+    const v = location.hash.slice(1).split('/')[0];
+    if ((v && window.DevLocked(v)) || !$('developer').hidden) view('home');
+  }
 
   // ===== تحديث قاعدة البيانات بعد رفع نسخة جديدة =====
   async function checkSystem(admin) {

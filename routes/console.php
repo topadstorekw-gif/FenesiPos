@@ -47,3 +47,43 @@ Artisan::command('store:dark-css', function () {
         $this->info($file.': '.strlen($css).' bytes');
     }
 })->purpose('Build the store dark mode CSS from style.css and links.css');
+
+// حساب المطوّر (مالك + صفحة «المطوّر» لقفل أقسام اللوحة) — من Terminal السيرفر فقط:
+//   cd /www/wwwroot/<الدومين>/fenesipos-app && php artisan fenesipos:developer <اسم الدخول> --email=<بريدك>
+// يسأل عن كلمة المرور (لا تُكتب في الأمر). إذا كان الحساب موجوداً يحدّث كلمة مروره ويجعله مطوّراً.
+Artisan::command('fenesipos:developer {username} {--email=} {--name=المطوّر}', function () {
+    if (! \Illuminate\Support\Facades\Schema::hasColumn('admins', 'is_developer')) {
+        return $this->error('شغّل «تحديث الآن» من لوحة التحكم أولاً (php artisan migrate).') ?? 1;
+    }
+    $username = trim((string) $this->argument('username'));
+    if (! preg_match('/^[A-Za-z0-9._-]{3,40}$/', $username)) {
+        return $this->error('اسم الدخول: 3–40 حرف إنجليزي أو رقم أو . _ -') ?? 1;
+    }
+    $admin = \App\Models\Admin::where('username', $username)->first();
+    $email = trim((string) $this->option('email'));
+    if (! $admin && ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        return $this->error('اكتب بريدك الصحيح: --email=you@example.com (رمز التحقق للدخول يصل عليه)') ?? 1;
+    }
+    if ($email !== '' && \App\Models\Admin::where('email', $email)->when($admin, fn ($q) => $q->where('id', '!=', $admin->id))->exists()) {
+        return $this->error('هذا البريد مستخدم لحساب آخر في اللوحة.') ?? 1;
+    }
+    $pass = (string) $this->secret('كلمة المرور (10 أحرف على الأقل)');
+    if (mb_strlen($pass) < 10) {
+        return $this->error('كلمة المرور قصيرة.') ?? 1;
+    }
+    if ($pass !== (string) $this->secret('أعد كتابة كلمة المرور')) {
+        return $this->error('كلمتا المرور غير متطابقتين.') ?? 1;
+    }
+    $admin ??= new \App\Models\Admin(['username' => $username, 'name' => (string) $this->option('name')]);
+    if ($email !== '') {
+        $admin->email = $email;
+    }
+    $admin->password = $pass;
+    $admin->role = 'owner';
+    $admin->is_active = true;
+    $admin->is_developer = true;
+    $admin->save();
+    $this->info("✓ حساب المطوّر جاهز: {$username} — ادخل من صفحة دخول لوحة التحكم، وستجد «المطوّر» في القائمة.");
+
+    return 0;
+})->purpose('Create or update the FenesiPos developer account (developer page to lock dashboard sections)');

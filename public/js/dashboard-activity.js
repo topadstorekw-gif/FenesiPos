@@ -395,7 +395,7 @@
   });
 
   document.addEventListener('admin:ready', e => {
-    canSee = ['owner', 'manager'].includes(e.detail.role);
+    canSee = ['owner', 'manager'].includes(e.detail.role) && !(window.DevLocked && window.DevLocked('tracking'));   // مقفل من المطوّر
     $('navTracking').hidden = !canSee;
     if (!canSee) return;
     if (!$('home').hidden) live();

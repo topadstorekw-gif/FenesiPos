@@ -68,6 +68,7 @@
   async function show() {
     const path = current();
     if (path === null) return;
+    if (window.DevLocked && window.DevLocked('pos')) { window.DashView('home'); return; }   // مقفلة من المطوّر
     if (sec.hidden) {
       window.DashView('pos');   // يخفي باقي الصفحات ويضع #pos
       history.replaceState(null, '', '#pos' + (path ? '/' + path : ''));
