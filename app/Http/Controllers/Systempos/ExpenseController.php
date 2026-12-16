@@ -6,6 +6,7 @@ use App\Services\ImageUploader;
 use App\Services\Systempos\Inventory;
 use App\Services\Systempos\Money;
 use App\Services\Systempos\PosConfig;
+use App\Support\Has;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,6 +23,7 @@ class ExpenseController extends Base
     {
         $q = DB::table('pos_expenses as e')->leftJoin('pos_expense_categories as c', 'c.id', '=', 'e.category_id')
             ->leftJoin('pos_accounts as a', 'a.id', '=', 'e.account_id')->leftJoin('admins as ad', 'ad.id', '=', 'e.admin_id')
+            ->when(Has::column('pos_expenses', 'pos_user_id'), fn ($w) => $w->leftJoin('pos_users as pu', 'pu.id', '=', 'e.pos_user_id'))
             ->when($request->query('status'), fn ($w, $v) => $v === 'overdue' ? $w->where('e.status', 'due')->where('e.due_date', '<', self::today()) : $w->where('e.status', $v))
             ->when($request->integer('category_id'), fn ($w, $v) => $w->where('e.category_id', $v))
             ->when($request->query('from'), fn ($w, $v) => $w->where('e.spent_on', '>=', $v))
@@ -31,7 +33,7 @@ class ExpenseController extends Base
         $sum = round((float) (clone $q)->sum('e.amount'), 3);
         $page = max(1, $request->integer('page', 1));
         $rows = $q->orderByRaw("e.status = 'due' DESC")->orderByDesc('e.spent_on')->orderByDesc('e.id')->forPage($page, 50)
-            ->get(['e.*', 'c.name as category', 'a.name as account', 'ad.name as admin'])->map(fn ($e) => self::row($e));
+            ->get(['e.*', 'c.name as category', 'a.name as account', 'ad.name as admin', ...(Has::column('pos_expenses', 'pos_user_id') ? ['pu.name as cashier'] : [])])->map(fn ($e) => self::row($e));
 
         return response()->json([
             'expenses' => $rows, 'total' => $total, 'sum' => $sum, 'page' => $page, 'pages' => max(1, (int) ceil($total / 50)),
@@ -49,6 +51,7 @@ class ExpenseController extends Base
             'category_id' => $e->category_id, 'category' => $e->category ?? null, 'account_id' => $e->account_id, 'account' => $e->account ?? null,
             'paid_on' => $e->paid_on, 'repeat' => $e->repeat, 'repeat_label' => self::REPEAT[$e->repeat] ?? '', 'image' => $e->image, 'note' => $e->note,
             'admin' => $e->admin ?? null, 'created_at' => $e->created_at,
+            'pos_user_id' => $e->pos_user_id ?? null, 'cashier' => $e->cashier ?? null,
         ];
     }
 
@@ -159,6 +162,7 @@ class ExpenseController extends Base
             'account_id' => ['nullable', 'integer', 'exists:pos_accounts,id'],
             'repeat' => ['nullable', 'in:'.implode(',', array_keys(self::REPEAT))],
             'note' => ['nullable', 'string', 'max:1000'],
+            'pos_user_id' => ['nullable', 'integer', 'exists:pos_users,id'],
             'image' => ['nullable', 'image', 'max:8192'],
         ], ['title.*' => 'اكتب وصف المصروف.', 'amount.*' => 'اكتب المبلغ.', 'image.*' => 'الصورة غير صالحة (حتى 8 ميغا).']);
         $status = $d['status'] ?? 'paid';
@@ -174,7 +178,7 @@ class ExpenseController extends Base
             'due_date' => $status === 'due' ? ($d['due_date'] ?? $spent) : null,
             'account_id' => $status === 'paid' ? $d['account_id'] : null, 'paid_on' => $status === 'paid' ? $spent : null,
             'repeat' => $d['repeat'] ?? 'none', 'note' => $d['note'] ?? null,
-        ];
+        ] + (Has::column('pos_expenses', 'pos_user_id') ? ['pos_user_id' => $d['pos_user_id'] ?? null] : []);
     }
 
     /** المصروف المدفوع = مبلغ خارج من الحساب */
@@ -202,7 +206,7 @@ class ExpenseController extends Base
         $id = DB::table('pos_expenses')->insertGetId([
             'category_id' => $e->category_id, 'title' => $e->title, 'amount' => $e->amount, 'spent_on' => $next, 'status' => 'due', 'due_date' => $next,
             'repeat' => $e->repeat, 'note' => $e->note, 'admin_id' => $this->adminId($request), 'created_at' => now(), 'updated_at' => now(),
-        ]);
+        ] + (Has::column('pos_expenses', 'pos_user_id') ? ['pos_user_id' => $e->pos_user_id ?? null] : []));
         DB::table('pos_expenses')->where('id', $id)->update(['number' => Inventory::number('pos_expenses', 'EXP', $id)]);
 
         return $id;
@@ -227,7 +231,8 @@ class ExpenseController extends Base
         $budget = $cats->sum(fn ($c) => $c['monthly_budget'] ?? 0);
 
         return response()->json(['month' => $month, 'categories' => $cats, 'budget' => round($budget, 3),
-            'spent' => round((float) $spent->sum(), 3), 'uncategorized' => round((float) ($spent[''] ?? 0), 3), 'repeat' => self::REPEAT]);
+            'spent' => round((float) $spent->sum(), 3), 'uncategorized' => round((float) ($spent[''] ?? 0), 3), 'repeat' => self::REPEAT,
+            'cashiers' => DB::table('pos_users')->where('is_active', true)->orderBy('name')->get(['id', 'name'])]);
     }
 
     /** POST systempos/expense-categories {id?, name, monthly_budget, is_active} */

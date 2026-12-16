@@ -198,20 +198,50 @@
     await load();
   }
 
-  // ===== المبيعات والأرباح حسب الكاشير (reports/control ‏cashiers) =====
+  // ===== المبيعات والأرباح حسب الكاشير (reports/cashiers): المبيعات، رأس المال (تكلفة المباع)، الربح، مصاريفه، الصافي =====
+  const totBox = (t, general) => {
+    const line = (l, val, cls = '') => `<div class="${cls}"><span>${l}</span><b dir="ltr">${money(val)}</b></div>`;
+    const before = t.profit, exp = t.expenses + (general ? t.general_expenses : 0);
+    return `<div class="card" style="margin-top:12px"><h3>المجموع</h3><div class="tot">
+      ${line('المبيعات', t.sales)}
+      ${line('رأس المال (تكلفة البضاعة المباعة)', -t.cost)}
+      ${line('الربح قبل المصاريف', before, 'big ' + neg(before))}
+      ${t.expenses > 0.0005 || !general ? line(general ? 'مصاريف الكاشيرية' : 'مصاريف هذا الكاشير', -t.expenses) : ''}
+      ${general && t.general_expenses > 0.0005 ? line('مصاريف عامة (بدون كاشير)', -t.general_expenses) : ''}
+      ${line('الربح بعد المصاريف', before - exp, 'big ' + neg(before - exp))}
+    </div></div>`;
+  };
   async function Cashiers(body, alive) {
-    const d = await Api.get('reports/control?' + qs(rp()));
+    const d = await Api.get('reports/cashiers?' + qs(rp()));
     if (!alive()) return;
     const rows = d.cashiers || [];
-    const sales = rows.reduce((a, r) => a + r.total - r.refunded, 0), profit = rows.reduce((a, r) => a + r.profit, 0);
-    const item = (l, v, cls = '') => `<span class="${cls}">${l} <b dir="ltr">${v}</b></span>`;
-    body.innerHTML = rows.length ? `<div class="rq-sum"><span>${int(rows.length)} كاشير · مبيعات ${money(sales)}</span><b class="${neg(profit)}">ربح ${money(profit)}</b></div>
-      <div class="list">${rows.map(r => `<div class="li">
+    const item = (l, v) => `<span>${l} <b dir="ltr">${v}</b></span>`;
+    body.innerHTML = rows.length ? `<div class="list">${rows.map(r => `<button class="li" data-ck="${esc(r.key)}">
         <span class="th rq-th"><span>${esc((r.name || '؟').trim().charAt(0))}</span></span>
-        <span class="tx"><b>${esc(r.name)}</b><small>${item('فواتير', int(r.count))}${item('مبيعات', money(r.total - r.refunded))}${item('متوسط الفاتورة', money(r.average))}${r.discount > 0.0005 ? item('خصومات', money(r.discount)) : ''}${r.refunded > 0.0005 ? item('مرتجع', money(r.refunded)) : ''}${r.voids ? item('ملغاة', int(r.voids)) : ''}</small></span>
-        <span class="end"><b class="${neg(r.profit)}">${money(r.profit)}</b><small>ربح</small></span></div>`).join('')}</div>
-      <p class="muted small" style="margin-top:8px">مبيعات المحل فقط (طلبات المتجر ما لها كاشير). الربح = المبيعات − تكلفة البضاعة − أجرة التوصيل.</p>`
+        <span class="tx"><b>${esc(r.name)}</b><small>${item('فواتير', int(r.count))}${item('مبيعات', money(r.sales))}${item('رأس المال', money(r.cost))}${r.expenses > 0.0005 ? item('مصاريف', money(r.expenses)) : ''}${r.no_cost ? '<span class="badge y">بدون تكلفة</span>' : ''}</small></span>
+        <span class="end"><b class="${neg(r.profit)}">${money(r.profit)}</b><small>${r.expenses > 0.0005 ? 'بعد المصاريف ' + money(r.net) : 'ربح'}</small></span></button>`).join('')}</div>
+      ${totBox(d.totals, true)}
+      <p class="muted small" style="margin-top:8px">اضغط على الكاشير لترى مبيعاته حسب المنتج ومصاريفه. مبيعات المحل فقط. رأس المال = تكلفة البضاعة المباعة. لتسجيل مصروف على كاشير: المصاريف ← «على الكاشير».</p>`
       : emptyState('لا توجد مبيعات للكاشيرية في هذه الفترة.');
+    $$('[data-ck]', body).forEach(b => b.onclick = () => cashierSheet(b.dataset.ck));
+  }
+  async function cashierSheet(key) {
+    const s = sheet({ title: 'تفاصيل الكاشير', body: skeleton(4), wide: true });
+    try {
+      const d = await Api.get('reports/cashiers?' + qs({ ...rp(), key }));
+      const c = d.cashier;
+      if (!c) { s.body.innerHTML = emptyState('لا توجد بيانات لهذا الكاشير في الفترة.'); return; }
+      $('.sheet-h b', s.el).textContent = c.name;
+      s.body.innerHTML = `<div class="rq-sum"><span>${int(c.count)} فاتورة · ${int(c.qty)} قطعة</span><span dir="ltr">${esc(S.range[0])} → ${esc(S.range[1])}</span></div>
+        <h3 style="margin:12px 0 6px">حسب المنتج</h3>
+        ${d.products.length ? `<div class="list">${d.products.map(p => `<div class="li">
+          <span class="tx"><b>${esc(p.name)}</b><small><span>${int(p.qty)} قطعة</span><span>مبيعات ${money(p.sales)}</span><span>رأس المال ${money(p.cost)}</span>${p.no_cost ? '<span class="badge y">بدون تكلفة</span>' : ''}</small></span>
+          <span class="end"><b class="${neg(p.profit)}">${money(p.profit)}</b><small>ربح</small></span></div>`).join('')}</div>` : '<p class="muted small">لا توجد مبيعات.</p>'}
+        <h3 style="margin:14px 0 6px">المصاريف على هذا الكاشير</h3>
+        ${d.expenses.length ? `<div class="list">${d.expenses.map(e => `<div class="li"><span class="tx"><b>${esc(e.title)}</b><small><span>${esc(e.spent_on)}</span>${e.status === 'due' ? '<span class="badge y">مستحق</span>' : ''}</small></span>
+          <span class="end"><b class="neg">${money(e.amount)}</b><small>د.ك</small></span></div>`).join('')}</div>` : '<p class="muted small">لا توجد مصاريف مسجّلة عليه في هذه الفترة.</p>'}
+        ${totBox(d.totals, false)}`;
+    } catch (er) { s.close(); fail(er); }
   }
 
   // ===== حركة المخزون (نفس جدول صفحة حركة المخزون) =====

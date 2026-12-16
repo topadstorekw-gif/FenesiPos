@@ -109,7 +109,7 @@
   async function refs() {
     if (!refCache) {
       const [a, c] = await Promise.all([Api.get('accounts'), Api.get('expense-categories')]);
-      refCache = { accounts: a.accounts.filter(x => x.is_active), cats: c.categories.filter(x => x.is_active), repeat: c.repeat };
+      refCache = { accounts: a.accounts.filter(x => x.is_active), cats: c.categories.filter(x => x.is_active), repeat: c.repeat, cashiers: c.cashiers || [] };
       setTimeout(() => { refCache = null; }, 60000);
     }
     return refCache;
@@ -124,6 +124,7 @@
       <div class="f2">${fl('المبلغ (د.ك)', `<input name="amount" type="number" step="0.001" min="0" inputmode="decimal" required value="${e?.amount ?? ''}">`)}
       ${fl('التاريخ', `<input name="spent_on" type="date" value="${e?.spent_on || today()}">`)}</div>
       ${fl('التصنيف', `<select name="category_id"><option value="">بدون تصنيف</option>${r.cats.map(c => `<option value="${c.id}" ${c.id == e?.category_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`)}
+      ${r.cashiers.length ? fl('على الكاشير (اختياري)', `<select name="pos_user_id"><option value="">بدون — مصروف عام</option>${r.cashiers.map(c => `<option value="${c.id}" ${c.id == e?.pos_user_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`, 'يُخصم من ربح هذا الكاشير في «تقارير الشركة ← حسب الكاشير».') : ''}
       <div class="chips" style="padding:0"><button type="button" class="chip ${e?.status !== 'due' ? 'on' : ''}" data-st="paid">مدفوع</button><button type="button" class="chip ${e?.status === 'due' ? 'on' : ''}" data-st="due">مستحق (لم يُدفع بعد)</button></div>
       <input type="hidden" name="status" value="${e?.status || 'paid'}">
       <div data-paid>${fl('دُفع من', `<select name="account_id">${accOpts(r.accounts, e?.account_id)}</select>`)}</div>

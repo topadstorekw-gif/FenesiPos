@@ -110,6 +110,15 @@ class ReportController extends Base
     }
 
     /** GET systempos/reports/control?from=&to=&tab=cashiers|voids|below|discounts (المرحلة 6: 120، 121، 122) */
+    /** GET systempos/reports/cashiers?from=&to=[&key=u5|a1] — المبيعات ورأس المال والربح والمصاريف لكل كاشير */
+    public function cashiers(Request $request, Reports $r): Response
+    {
+        [$from, $to] = $this->range($request, 29);
+        $key = preg_match('/^[ua]\d{1,10}$/', (string) $request->query('key')) ? $request->query('key') : null;
+
+        return response()->json($r->cashiers($from, $to, $key) + ['from' => $from, 'to' => $to]);
+    }
+
     public function control(Request $request, Reports $r): Response
     {
         [$from, $to] = $this->range($request, 29);

@@ -153,6 +153,7 @@ Route::middleware(\App\Http\Middleware\SystemposReady::class)->group(function ()
         Route::get('reports/invoices', [Reports::class, 'invoices']);
         Route::get('reports/product-sales', [Reports::class, 'productSales']);
         Route::get('reports/control', [Reports::class, 'control']);
+        Route::get('reports/cashiers', [Reports::class, 'cashiers']);
         Route::get('reports/capital', [Reports::class, 'capital']);
         Route::get('reports/capital-products', [Reports::class, 'capitalProducts']);
         Route::get('reports/stocktake.pdf', [Reports::class, 'stocktake'])->middleware('throttle:20,1,stocktake');

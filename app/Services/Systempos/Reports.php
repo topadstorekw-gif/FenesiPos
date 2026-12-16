@@ -450,6 +450,72 @@ class Reports
     }
 
     /**
+     * المبيعات والأرباح حسب الكاشير: لكل كاشير المبيعات، رأس مال البضاعة المباعة (التكلفة)، الربح، مصاريفه (pos_expenses.pos_user_id)، والصافي بعد المصاريف.
+     * المفتاح: u<pos_user_id> أو a<admin_id> (بيع بدون كاشير PIN). مع $key: تفاصيل كاشير واحد + منتجاته + مصاريفه.
+     */
+    public function cashiers(string $from, string $to, ?string $key = null): array
+    {
+        $who = 'COALESCE(u.name, ad.name, \'—\')';
+        $k = "CASE WHEN s.pos_user_id IS NOT NULL THEN CONCAT('u', s.pos_user_id) ELSE CONCAT('a', COALESCE(s.admin_id, 0)) END";
+        $items = DB::table('pos_sale_items as i')
+            ->joinSub((clone $this->posSales($from, $to))->select('s.id', 's.subtotal', 's.total', 's.pos_user_id', 's.admin_id', ...self::posFeeCol()), 's', 's.id', '=', 'i.sale_id')
+            ->leftJoin('product_variants as v', 'v.id', '=', 'i.variant_id')->leftJoin('pos_users as u', 'u.id', '=', 's.pos_user_id')->leftJoin('admins as ad', 'ad.id', '=', 's.admin_id')
+            ->where('i.qty', '>', 0)
+            ->selectRaw("{$k} as k, {$who} as name, s.id as sale_id, i.product_id, i.name as item, i.qty - i.returned_qty as qty,
+                i.line_total * (i.qty - i.returned_qty) / i.qty * (CASE WHEN s.subtotal > 0 THEN (s.total - COALESCE(s.delivery_fee, 0)) / s.subtotal ELSE 1 END)
+                    + COALESCE(COALESCE(s.delivery_fee, 0) * i.line_total / NULLIF(s.subtotal, 0), 0) as revenue,
+                (i.qty - i.returned_qty) * COALESCE(i.unit_cost, v.cost, 0) + COALESCE(COALESCE(s.delivery_cost, 0) * i.line_total / NULLIF(s.subtotal, 0), 0) as cost,
+                CASE WHEN i.unit_cost IS NULL AND v.cost IS NULL AND i.is_service = 0 THEN 1 ELSE 0 END as no_cost");
+        $q = DB::query()->fromSub($items, 'x')->when($key, fn ($w) => $w->where('x.k', $key));
+        $rows = (clone $q)->groupBy('x.k')->selectRaw('x.k, MAX(x.name) as name, COUNT(DISTINCT x.sale_id) as n, SUM(x.qty) as qty, SUM(x.revenue) as revenue, SUM(x.cost) as cost, SUM(x.no_cost) as no_cost')
+            ->orderByDesc('revenue')->get()->keyBy('k');
+
+        // المصاريف المسجّلة على الكاشير في نفس الفترة
+        $exp = collect();
+        $general = 0.0;
+        if (\App\Support\Has::column('pos_expenses', 'pos_user_id')) {
+            $e = DB::table('pos_expenses')->whereBetween('spent_on', [$from, $to]);
+            $exp = (clone $e)->whereNotNull('pos_user_id')->groupBy('pos_user_id')->selectRaw('pos_user_id, SUM(amount) as s')->pluck('s', 'pos_user_id')
+                ->mapWithKeys(fn ($v, $id) => ['u'.$id => (float) $v]);
+            $general = (float) (clone $e)->whereNull('pos_user_id')->sum('amount');
+            // كاشير صرف عليه بدون مبيعات في الفترة يظهر أيضاً
+            foreach (DB::table('pos_users')->whereIn('id', $exp->keys()->map(fn ($x) => (int) substr($x, 1)))->get(['id', 'name']) as $u) {
+                if (! $rows->has('u'.$u->id) && (! $key || $key === 'u'.$u->id)) {
+                    $rows['u'.$u->id] = (object) ['k' => 'u'.$u->id, 'name' => $u->name, 'n' => 0, 'qty' => 0, 'revenue' => 0, 'cost' => 0, 'no_cost' => 0];
+                }
+            }
+        } else {
+            $general = (float) DB::table('pos_expenses')->whereBetween('spent_on', [$from, $to])->sum('amount');
+        }
+
+        $list = $rows->values()->map(function ($r) use ($exp) {
+            $rev = (float) $r->revenue;
+            $cost = (float) $r->cost;
+            $x = (float) ($exp[$r->k] ?? 0);
+
+            return ['key' => $r->k, 'name' => $r->name, 'count' => (int) $r->n, 'qty' => (int) $r->qty, 'sales' => round($rev, 3), 'cost' => round($cost, 3),
+                'profit' => round($rev - $cost, 3), 'expenses' => round($x, 3), 'net' => round($rev - $cost - $x, 3), 'no_cost' => (int) $r->no_cost];
+        })->sortByDesc('sales')->values();
+
+        $sum = fn ($f) => round($list->sum($f), 3);
+        $out = ['cashiers' => $list, 'totals' => ['count' => (int) $list->sum('count'), 'sales' => $sum('sales'), 'cost' => $sum('cost'), 'profit' => $sum('profit'),
+            'expenses' => $sum('expenses'), 'general_expenses' => round($general, 3), 'net' => round($list->sum('profit') - $list->sum('expenses') - ($key ? 0 : $general), 3)]];
+        if ($key) {
+            $out['cashier'] = $list->first();
+            $out['products'] = (clone $q)->groupBy('x.product_id')
+                ->selectRaw('x.product_id as id, MAX(x.item) as name, SUM(x.qty) as qty, SUM(x.revenue) as revenue, SUM(x.cost) as cost, SUM(x.no_cost) as no_cost')
+                ->orderByDesc('revenue')->limit(500)->get()->map(fn ($r) => ['id' => $r->id, 'name' => $r->name, 'qty' => (int) $r->qty, 'sales' => round((float) $r->revenue, 3),
+                    'cost' => round((float) $r->cost, 3), 'profit' => round((float) $r->revenue - (float) $r->cost, 3), 'no_cost' => (int) $r->no_cost]);
+            $out['expenses'] = str_starts_with($key, 'u') && \App\Support\Has::column('pos_expenses', 'pos_user_id')
+                ? DB::table('pos_expenses')->where('pos_user_id', (int) substr($key, 1))->whereBetween('spent_on', [$from, $to])->orderByDesc('spent_on')->limit(200)
+                    ->get(['id', 'number', 'title', 'amount', 'spent_on', 'status'])->map(fn ($r) => (array) $r + ['amount' => (float) $r->amount])
+                : [];
+        }
+
+        return $out;
+    }
+
+    /**
      * تقارير الرقابة (المرحلة 6): مبيعات كل كاشير (120)، الفواتير الملغاة والمعدّلة (121)، البيع بأقل من السعر والخصومات (122).
      */
     public function control(string $from, string $to): array

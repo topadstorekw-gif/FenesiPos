@@ -240,6 +240,8 @@
 - `settings/public.low_stock_max` (1–20، افتراضي 5).
 
 ## المرحلة 6: الرقابة (مالك/مدير)
+`GET reports/cashiers?from=&to=[&key=u<pos_user_id>|a<admin_id>]` ← `cashiers[] {key, name, count, qty, sales, cost, profit, expenses, net, no_cost}` + `totals {count, sales, cost, profit, expenses, general_expenses, net}`؛ مع key: `cashier`, `products[] {id, name, qty, sales, cost, profit}`, `expenses[]`. المصروف على كاشير: `pos_user_id` في POST expenses(/{id}) و `cashiers` في GET expense-categories.
+
 `GET reports/control?from=&to=` ← `cashiers[] {name, count, total, average, discount, off_total, discounted, refunded, voids, voids_total, profit}`,
 `voids[] {id, number, total, void_reason, voided_at, cashier, voided_by}`, `refunds[]`, `activity[]` (held.delete, return, drawer),
 `discounts[] {number, cashier, list_total, total, off, pct, reason}`, `below[] {… items[{name, price, cost}], loss}`, `totals`.
