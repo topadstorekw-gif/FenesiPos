@@ -44,7 +44,7 @@ class StoreMailer
             'mail.mailers.smtp.scheme' => ($m['encryption'] ?? '') === 'ssl' ? 'smtps' : 'smtp',
             'mail.mailers.smtp.timeout' => 15,
             'mail.from.address' => $m['from_address'],
-            'mail.from.name' => $m['from_name'] ?: ($store['name_ar'] ?? 'متجري'),
+            'mail.from.name' => $m['from_name'] ?: ($store['name_ar'] ?? 'FenesiPos'),
         ]);
         Mail::purge('smtp');
     }

@@ -20,7 +20,7 @@ class StorePageController extends Controller
         $footer = $this->settings->get('footer');
         $wa = Site::socialUrl('whatsapp', (string) ($footer['whatsapp'] ?: ($store['phone'] ?? '')));
         $html = strtr($html, [
-            '{store}' => e($store['name_ar'] ?: 'متجري'),
+            '{store}' => e($store['name_ar'] ?: 'FenesiPos'),
             '{phone}' => '<span dir="ltr">'.e($store['phone'] ?: '—').'</span>',
             '{email}' => $store['email'] ? '<a href="mailto:'.e($store['email']).'">'.e($store['email']).'</a>' : '—',
             '{whatsapp}' => $wa ? '<a href="'.e($wa).'">واتساب</a>' : '—',
@@ -86,7 +86,7 @@ class StorePageController extends Controller
     public function page(string $slug): Response
     {
         $html = (string) file_get_contents(resource_path('pages/page.html'));
-        $storeName = $this->settings->get('store')['name_ar'] ?: 'متجري';
+        $storeName = $this->settings->get('store')['name_ar'] ?: 'FenesiPos';
         $p = DB::table('pages')->where('slug', $slug)->where('is_active', true)->first();
         if (! $p) {
             $html = preg_replace_callback('#<title>.*?</title>#s', fn () => '<title>الصفحة غير موجودة | '.e($storeName).'</title>', $html, 1);

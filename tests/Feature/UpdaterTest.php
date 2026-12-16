@@ -42,11 +42,11 @@ class UpdaterTest extends TestCase
         $z = new ZipArchive;
         $path = $this->root.'/u.zip';
         $z->open($path, ZipArchive::CREATE);
-        $z->addFromString('matjari-app/app/Old.php', 'new');
-        $z->addFromString('matjari-app/app/Same.php', 'same');
-        $z->addFromString('matjari-app/app/Sub/New.php', 'brand-new');
-        $z->addFromString('matjari-app/.env', 'HACK');
-        $z->addFromString('matjari-app/storage/keep.txt', 'overwrite?');
+        $z->addFromString('fenesipos-app/app/Old.php', 'new');
+        $z->addFromString('fenesipos-app/app/Same.php', 'same');
+        $z->addFromString('fenesipos-app/app/Sub/New.php', 'brand-new');
+        $z->addFromString('fenesipos-app/.env', 'HACK');
+        $z->addFromString('fenesipos-app/storage/keep.txt', 'overwrite?');
         $z->addFromString('public_html/index.php', 'new-index');
         $z->addFromString('public_html/install.php', 'installer');
         $z->addFromString('public_html/uploads/photo.jpg', 'x');
@@ -82,7 +82,7 @@ class UpdaterTest extends TestCase
     {
         Http::fake([
             'api.github.com/repos/*/releases/tags/store-latest' => Http::response(['body' => '209901010000', 'published_at' => '2099-01-01T00:00:00Z',
-                'assets' => [['name' => 'matjari.zip', 'url' => 'https://api.github.com/a/1'], ['name' => 'notes.json', 'url' => 'https://api.github.com/a/2']]]),
+                'assets' => [['name' => 'fenesipos.zip', 'url' => 'https://api.github.com/a/1'], ['name' => 'notes.json', 'url' => 'https://api.github.com/a/2']]]),
             'api.github.com/a/2' => Http::response([['id' => 'brand-new-entry', 'title' => 'ميزة جديدة', 'date' => '2099-01-01']]),
         ]);
         $this->actingAs(Admin::create(['name' => 'M', 'email' => 'm@x.com', 'password' => bcrypt('x12345678'), 'role' => 'manager', 'is_active' => true]), 'admin');

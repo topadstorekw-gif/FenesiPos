@@ -8,7 +8,7 @@
     $('dStoreName').textContent = st.name;
     if (st.logo) { $('dLogoMark').innerHTML = `<img src="${String(st.logo).replace(/"/g, '')}" alt="">`; $('dLogoMark').classList.add('has-img'); }
     else $('dLogoMark').textContent = (st.name || 'م').trim().charAt(0);
-    document.title = document.title.replace('متجري', st.name);
+    document.title = document.title.replace('FenesiPos', st.name);
   }).catch(() => {});
 
   // ===== التنقل بين الصفحات =====

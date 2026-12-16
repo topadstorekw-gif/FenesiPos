@@ -98,7 +98,7 @@ class ReturnController extends Controller
                 $lines[] = $r->admin_note;
             }
             $err = app(StoreMailer::class)->send($o->customer_email, new StoreEmail($title, $title, $lines, 'عرض الطلب',
-                url(app(\App\Http\Controllers\OrderController::class)->viewUrl($o)), [], $store['name_ar'] ?? 'متجري', url('/')));
+                url(app(\App\Http\Controllers\OrderController::class)->viewUrl($o)), [], $store['name_ar'] ?? 'FenesiPos', url('/')));
             if (! $err) {
                 $sent[] = 'البريد';
             }

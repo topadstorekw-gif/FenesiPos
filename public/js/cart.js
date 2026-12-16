@@ -1,7 +1,7 @@
 // السلة: تُفتح من جهة اليسار، مشتركة بين كل صفحات المتجر
 // مؤقتاً تُحفظ في متصفح الزائر، وتُنقل للخادم في خطوة السلة والطلبات
 const Cart = (function () {
-  const KEY = 'matjari-cart-v2';
+  const KEY = 'fenesipos-cart-v2';
   const MAX_QTY = 99;
   const fmt = n => Number(n).toFixed(3);
 
@@ -19,7 +19,7 @@ const Cart = (function () {
   }
 
   // «محفوظ لوقت لاحق»
-  const SAVED_KEY = 'matjari-saved-v1';
+  const SAVED_KEY = 'fenesipos-saved-v1';
   function readSaved() {
     try { return JSON.parse(localStorage.getItem(SAVED_KEY)) || {}; } catch (e) { return {}; }
   }
@@ -241,7 +241,7 @@ const Cart = (function () {
   });
 
   // تنظيف صيغة السلة القديمة (كانت تحفظ الأعداد فقط)
-  try { localStorage.removeItem('matjari-cart'); } catch (e) { /* لا شيء */ }
+  try { localStorage.removeItem('fenesipos-cart'); } catch (e) { /* لا شيء */ }
   refresh();
 
   const items = () => Object.entries(read()).map(([id, i]) => ({ id, ...i }));

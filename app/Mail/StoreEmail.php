@@ -16,7 +16,7 @@ class StoreEmail extends Mailable
         public ?string $buttonText = null,
         public ?string $buttonUrl = null,
         public array $after = [],
-        public string $storeName = 'متجري',
+        public string $storeName = 'FenesiPos',
         public string $storeUrl = '/',
         public ?string $preheader = null,
         public ?string $code = null,       // رمز تحقق يظهر بخط كبير

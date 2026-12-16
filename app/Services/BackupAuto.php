@@ -10,7 +10,7 @@ use Throwable;
 
 /**
  * النسخ الاحتياطي التلقائي (لوحة التحكم ← النسخ الاحتياطي ← «النسخ التلقائي»):
- * - كل يوم في الساعة المختارة (بتوقيت الكويت): نسخة كاملة بالصور على السيرفر باسم matjari-auto-*،
+ * - كل يوم في الساعة المختارة (بتوقيت الكويت): نسخة كاملة بالصور على السيرفر باسم fenesipos-auto-*،
  *   وتُحذف النسخ التلقائية الأقدم من keep_days (النسخ اليدوية لا تُلمس).
  * - إن فُعّل البريد: نسخة البيانات فقط (بدون الصور) مشفّرة بكلمة مرور تُرسل مرفقاً إلى البريد.
  * - التشغيل: cron (backup:auto كل ساعة) أو تلقائياً بعد أي طلب للموقع إذا حان وقتها (tick بعد إرسال الرد).
@@ -19,7 +19,7 @@ class BackupAuto
 {
     public const KEY = 'backup_auto';
     public const TZ = 'Asia/Kuwait';
-    public const PREFIX = 'matjari-auto';
+    public const PREFIX = 'fenesipos-auto';
     public const MAX_EMAIL = 20 * 1024 * 1024;   // أكبر مرفق نرسله بالبريد
     public const KEEP = [7, 14, 30];
 
@@ -143,7 +143,7 @@ class BackupAuto
                 buttonText: 'تحميل النسخة',
                 buttonUrl: url('/dashboard').'#backups/'.rawurlencode($name),
                 after: ['الرابط يفتح لوحة التحكم ويحمّل النسخة فقط إذا كنت داخل بحساب المالك.', 'حمّل نسخة لجهازك كل فترة: إذا تعطل السيرفر تبقى عندك.'],
-                storeName: $store['name_ar'] ?? 'متجري',
+                storeName: $store['name_ar'] ?? 'FenesiPos',
                 storeUrl: url('/'),
             ));
         } catch (Throwable $e) {

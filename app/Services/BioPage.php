@@ -112,7 +112,7 @@ class BioPage
         ];
         $tr = fn (string $k, string $fallback = '', ?string $fallbackEn = null) => $pair($b, $k, $fallback, $fallbackEn);
         $name = [
-            'ar' => trim((string) $b['name']) ?: ($store['name_ar'] ?: 'متجري'),
+            'ar' => trim((string) $b['name']) ?: ($store['name_ar'] ?: 'FenesiPos'),
             'en' => trim((string) $b['name_en']) ?: (trim((string) ($store['name_en'] ?? '')) ?: (trim((string) $b['name']) ?: ($store['name_ar'] ?: 'Store'))),
         ];
         $logo = self::img($b['logo'] ?? '') ?: self::img($store['logo'] ?? '') ?: '/images/store-logo.png';

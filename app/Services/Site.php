@@ -298,7 +298,7 @@ class Site
 
             return [
                 'store' => [
-                    'name' => $store['name_ar'] ?: 'متجري', 'name_en' => $store['name_en'] ?? '',
+                    'name' => $store['name_ar'] ?: 'FenesiPos', 'name_en' => $store['name_en'] ?? '',
                     'logo' => $store['logo_small'] ?: ($store['logo'] ?: null),
                     'phone' => $store['phone'] ?? '', 'email' => $store['email'] ?? '',
                 ],

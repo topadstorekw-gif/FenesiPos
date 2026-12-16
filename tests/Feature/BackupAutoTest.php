@@ -91,12 +91,12 @@ class BackupAutoTest extends TestCase
 
         // نسخة واحدة كاملة على السيرفر وتظهر «تلقائية»
         $name = $r->json('auto.last_name');
-        $this->assertStringStartsWith('matjari-auto-', $name);
+        $this->assertStringStartsWith('fenesipos-auto-', $name);
         $row = collect($r->json('backups'))->firstWhere('name', $name);
         $this->assertTrue($row['auto']);
         $this->assertSame('full', $row['kind']);
-        $this->assertCount(1, glob(Backup::dir().'/matjari-auto-*.zip'));
-        $this->assertEmpty(glob(Backup::dir().'/matjari-data-*.zip'));
+        $this->assertCount(1, glob(Backup::dir().'/fenesipos-auto-*.zip'));
+        $this->assertEmpty(glob(Backup::dir().'/fenesipos-data-*.zip'));
 
         // البريد: رابط تحميل (بدون مرفق) يفتح النسخة في لوحة التحكم
         Mail::assertSent(StoreEmail::class, function (StoreEmail $m) use ($name) {
@@ -128,7 +128,7 @@ class BackupAutoTest extends TestCase
         @mkdir(dirname($up), 0755, true);
         file_put_contents($up, 'x');
         $this->made[] = $up;
-        $name = app(Backup::class)->create('secret-pass-1', false, 'matjari-data', $dir);
+        $name = app(Backup::class)->create('secret-pass-1', false, 'fenesipos-data', $dir);
         $this->made[] = $file = $dir.'/'.$name;
         $info = Backup::inspect($file);
         $this->assertSame('data', $info['kind']);
@@ -151,9 +151,9 @@ class BackupAutoTest extends TestCase
     public function test_prune_keeps_recent_and_manual_backups(): void
     {
         $d = Backup::dir();
-        $old = $d.'/matjari-auto-2026-01-01-000000-aaaaaa.zip';
-        $new = $d.'/matjari-auto-2026-12-13-000000-bbbbbb.zip';
-        $manual = $d.'/matjari-backup-2026-01-01-000000-cccccc.zip';
+        $old = $d.'/fenesipos-auto-2026-01-01-000000-aaaaaa.zip';
+        $new = $d.'/fenesipos-auto-2026-12-13-000000-bbbbbb.zip';
+        $manual = $d.'/fenesipos-backup-2026-01-01-000000-cccccc.zip';
         foreach ([$old, $new, $manual] as $f) {
             file_put_contents($f, 'x');
         }

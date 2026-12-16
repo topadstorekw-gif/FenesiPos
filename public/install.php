@@ -1,6 +1,6 @@
 <?php
 /**
- * معالج تركيب متجري
+ * معالج تركيب FenesiPos
  * يفحص السيرفر، ينشئ ملف الإعدادات، ينشئ الجداول والمدير الأول، ثم يحذف نفسه.
  * يعمل مرة واحدة فقط: بعد التركيب يرفض التشغيل مرة أخرى.
  */
@@ -8,7 +8,7 @@
 declare(strict_types=1);
 
 const MIN_PHP = '8.3.0';
-$base = is_dir(__DIR__.'/../matjari-app') ? realpath(__DIR__.'/../matjari-app') : realpath(__DIR__.'/..');
+$base = is_dir(__DIR__.'/../fenesipos-app') ? realpath(__DIR__.'/../fenesipos-app') : realpath(__DIR__.'/..');
 $envFile = $base.'/.env';
 $lockFile = $base.'/storage/installed.lock';
 
@@ -95,7 +95,7 @@ if (! $installed && $allOk && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = 'إضافة PHP «zip» غير مثبتة. ثبّتها من App Store ← PHP-8.3 ← Setting ← Install extensions.';
         } elseif (! empty($_FILES['backup']['name'])) {
             if (($_FILES['backup']['error'] ?? 1) !== UPLOAD_ERR_OK) {
-                $errors[] = 'تعذّر رفع ملف النسخة. غالباً حجمه أكبر من حد الرفع في السيرفر ('.ini_get('upload_max_filesize').'). ارفعه بمدير الملفات إلى المجلد matjari-app/storage/app/backups ثم اختره من القائمة.';
+                $errors[] = 'تعذّر رفع ملف النسخة. غالباً حجمه أكبر من حد الرفع في السيرفر ('.ini_get('upload_max_filesize').'). ارفعه بمدير الملفات إلى المجلد fenesipos-app/storage/app/backups ثم اختره من القائمة.';
             } else {
                 @mkdir($backupDir, 0750, true);
                 $backupPath = $backupDir.'/restore-'.date('Y-m-d-His').'.zip';
@@ -112,8 +112,8 @@ if (! $installed && $allOk && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($backupPath && ! $errors) {
             $zip = new ZipArchive;
             $info = $zip->open($backupPath) === true ? json_decode((string) $zip->getFromName('info.json'), true) : null;
-            if (($info['app'] ?? '') !== 'matjari') {
-                $errors[] = 'هذا الملف ليس نسخة احتياطية من متجري.';
+            if (($info['app'] ?? '') !== 'fenesipos') {
+                $errors[] = 'هذا الملف ليس نسخة احتياطية من FenesiPos.';
             } else {
                 if (($_POST['backup_password'] ?? '') !== '') {
                     $zip->setPassword((string) $_POST['backup_password']);
@@ -149,7 +149,7 @@ if (! $installed && $allOk && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (! $errors) {
         $env = implode("\n", [
             '# أُنشئ بواسطة معالج التركيب - لا تشارك هذا الملف مع أحد',
-            'APP_NAME=Matjari',
+            'APP_NAME=FenesiPos',
             'APP_ENV=production',
             'APP_KEY='.($backupKey ?: 'base64:'.base64_encode(random_bytes(32))),
             'APP_DEBUG=false',
@@ -239,7 +239,7 @@ if ($installed && ! $done) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
-<title>تركيب متجري</title>
+<title>تركيب FenesiPos</title>
 <style>
   :root { --bg: #eaeded; --card: #fff; --fg: #0f1111; --mut: #565959; --line: #d5d9d9; --navy: #131921; --org: #ff9900;
           --btn: #ffd814; --ok: #067d62; --okbg: #e3f5ef; --err: #b12704; --errbg: #fde8e2; }
@@ -283,7 +283,7 @@ if ($installed && ! $done) {
 </style>
 </head>
 <body>
-<header><div class="in"><span class="mk">م</span>تركيب متجري</div></header>
+<header><div class="in"><span class="mk">م</span>تركيب FenesiPos</div></header>
 <main>
 
 <?php if ($done): ?>
@@ -369,7 +369,7 @@ if ($installed && ! $done) {
       <p class="sub" style="margin:-6px 0 14px;font-size:13px">أنشئ النسخة من المتجر القديم: <b>لوحة التحكم ← النسخ الاحتياطي</b> ثم نزّلها.</p>
       <div class="grid">
         <div class="full"><label for="backup">رفع ملف النسخة (ZIP)</label><input type="file" id="backup" name="backup" accept=".zip,application/zip" style="padding:9px 12px;height:auto">
-          <div class="hint">الحد الأقصى للرفع في هذا السيرفر: <?= h((string) ini_get('upload_max_filesize')) ?>. للملفات الأكبر: ارفعها بمدير الملفات إلى <b class="ltr">matjari-app/storage/app/backups</b> ثم حدّث الصفحة واخترها بالأسفل.</div></div>
+          <div class="hint">الحد الأقصى للرفع في هذا السيرفر: <?= h((string) ini_get('upload_max_filesize')) ?>. للملفات الأكبر: ارفعها بمدير الملفات إلى <b class="ltr">fenesipos-app/storage/app/backups</b> ثم حدّث الصفحة واخترها بالأسفل.</div></div>
         <?php $serverBackups = array_map('basename', glob($backupDir.'/*.zip') ?: []); rsort($serverBackups); ?>
         <?php if ($serverBackups): ?>
         <div class="full"><label for="backup_name">أو اختر نسخة موجودة على السيرفر</label>

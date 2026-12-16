@@ -166,7 +166,7 @@ class NotificationController extends Controller
     public function testWhatsApp(Request $request): JsonResponse
     {
         $to = $request->validate(['to' => ['required', 'regex:/^\+?\d{8,15}$/']], ['to.*' => 'اكتب رقم واتساب صحيح مع رمز الدولة.'])['to'];
-        $store = $this->settings->get('store')['name_ar'] ?? 'متجري';
+        $store = $this->settings->get('store')['name_ar'] ?? 'FenesiPos';
         $vars = ['name' => 'تجربة', 'full_name' => 'عميل تجريبي', 'number' => '000000', 'total' => '0.000 د.ك', 'payment' => 'الدفع عند الاستلام',
             'status' => 'جاري التجهيز', 'note' => '', 'phone' => $to, 'country' => 'الكويت', 'store' => $store, 'link' => url('/'),
             'admin_link' => url('/dashboard#orders'), 'eta' => 'غداً', 'items' => '• منتج تجريبي × 1'];

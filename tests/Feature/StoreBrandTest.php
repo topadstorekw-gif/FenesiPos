@@ -7,7 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
-/** اسم المتجر وشعاره يُكتبان من الخادم (Seo::brand) حتى لا تظهر كلمة «متجري» لحظة قبل تحميل js/main.js */
+/** اسم المتجر وشعاره يُكتبان من الخادم (Seo::brand) حتى لا تظهر كلمة «FenesiPos» لحظة قبل تحميل js/main.js */
 class StoreBrandTest extends TestCase
 {
     use RefreshDatabase;
@@ -18,7 +18,7 @@ class StoreBrandTest extends TestCase
         Cache::flush();
 
         $html = $this->get('/cart')->assertOk()->getContent();
-        $this->assertStringNotContainsString('<span class="logo-text">متجري</span>', $html);
+        $this->assertStringNotContainsString('<span class="logo-text">FenesiPos</span>', $html);
         $this->assertStringContainsString('<span class="logo-text">توب &lt;آد&gt;</span>', $html);
         $this->assertMatchesRegularExpression('#<title>[^<]*توب &lt;آد&gt;</title>#u', $html);
         $this->assertMatchesRegularExpression('#class="logo hover-box has-logo"[^>]*>\s*<img class="logo-img" src="/uploads/store/a-192.png" alt=""><span class="logo-text">#u', $html);
@@ -26,6 +26,6 @@ class StoreBrandTest extends TestCase
 
         $home = $this->get('/')->getContent();
         $this->assertStringContainsString('<span class="logo-text">توب &lt;آد&gt;</span>', $home);
-        $this->assertStringNotContainsString('متجري</title>', $home);
+        $this->assertStringNotContainsString('FenesiPos</title>', $home);
     }
 }

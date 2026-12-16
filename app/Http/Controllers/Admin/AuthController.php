@@ -408,7 +408,7 @@ class AuthController extends Controller
     public function sendCode(Request $request, Admin $admin): ?string
     {
         $code = $this->codes->issue('admin', $admin->id, 'login_2fa');
-        $store = app(Settings::class)->get('store')['name_ar'] ?? 'متجري';
+        $store = app(Settings::class)->get('store')['name_ar'] ?? 'FenesiPos';
         $device = AdminDevices::describe((string) $request->userAgent());
         $when = now()->timezone('Asia/Kuwait')->format('Y-m-d h:i A');
         $err = $this->mailer->send($admin->email, new StoreEmail(

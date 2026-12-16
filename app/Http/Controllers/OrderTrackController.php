@@ -92,7 +92,7 @@ class OrderTrackController extends Controller
         if ($orders->isNotEmpty()) {
             $code = (string) random_int(100000, 999999);
             Cache::put($this->codeKey($contact), ['ids' => $orders->pluck('id')->all(), 'hash' => Hash::make($code), 'tries' => 0, 'exp' => now()->addMinutes(10)->timestamp], now()->addMinutes(10));
-            $store = $this->settings->get('store')['name_ar'] ?? 'متجري';
+            $store = $this->settings->get('store')['name_ar'] ?? 'FenesiPos';
             if ($phone) {
                 // الرمز يذهب لرقم الجوال المحفوظ في الطلب نفسه
                 $c = $wa->cfg();

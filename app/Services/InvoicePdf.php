@@ -132,12 +132,12 @@ class InvoicePdf
     /** مجلد مؤقت قابل للكتابة لـ mPDF (على بعض السيرفرات مجلد cache غير قابل للكتابة) */
     public static function tempDir(): string
     {
-        foreach ([storage_path('framework/cache/mpdf'), storage_path('app/mpdf'), storage_path('framework/mpdf'), rtrim(sys_get_temp_dir(), '/').'/matjari-mpdf'] as $dir) {
+        foreach ([storage_path('framework/cache/mpdf'), storage_path('app/mpdf'), storage_path('framework/mpdf'), rtrim(sys_get_temp_dir(), '/').'/fenesipos-mpdf'] as $dir) {
             if ((is_dir($dir) || @mkdir($dir, 0775, true)) && is_writable($dir)) {
                 return $dir;
             }
         }
-        throw new \RuntimeException('لا يوجد مجلد مؤقت قابل للكتابة. اجعل مجلد matjari-app/storage قابلاً للكتابة (صلاحيات 755 والمالك www).');
+        throw new \RuntimeException('لا يوجد مجلد مؤقت قابل للكتابة. اجعل مجلد fenesipos-app/storage قابلاً للكتابة (صلاحيات 755 والمالك www).');
     }
 
     /** فحص متطلبات السيرفر لإنشاء الفاتورة: [] إذا كان كل شيء سليماً */
@@ -155,7 +155,7 @@ class InvoicePdf
             in_array($fn, $off, true) && $p[] = "الدالة {$fn} معطّلة في PHP (aaPanel ← PHP 8.3 ← Settings ← Disabled functions): احذفها من القائمة.";
         }
         is_file(resource_path('fonts/Tajawal-Regular.ttf')) || $p[] = 'ملف الخط resources/fonts/Tajawal-Regular.ttf غير موجود: ارفع ملفات التحديث كاملة.';
-        class_exists(Mpdf::class) || $p[] = 'مكتبة mPDF غير موجودة في matjari-app/vendor: ارفع ملفات التحديث كاملة.';
+        class_exists(Mpdf::class) || $p[] = 'مكتبة mPDF غير موجودة في fenesipos-app/vendor: ارفع ملفات التحديث كاملة.';
 
         return $p;
     }

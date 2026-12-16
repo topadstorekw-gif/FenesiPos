@@ -78,7 +78,7 @@ class StoreDealsController extends Controller
     public function page(): Response
     {
         $html = (string) file_get_contents(resource_path('pages/category.html'));
-        $store = $this->settings->get('store')['name_ar'] ?? 'متجري';
+        $store = $this->settings->get('store')['name_ar'] ?? 'FenesiPos';
         $d = self::data();
         $json = fn ($x) => json_encode($x, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP);
         $url = url('/deals');

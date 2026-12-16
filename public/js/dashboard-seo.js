@@ -29,7 +29,7 @@ const SeoBox = (function () {
     update();
     return { update };
   }
-  const storeName = () => (window.StoreName || document.getElementById('sNameAr')?.value || 'متجري');
+  const storeName = () => (window.StoreName || document.getElementById('sNameAr')?.value || 'FenesiPos');
   return { attach, storeName };
 })();
 

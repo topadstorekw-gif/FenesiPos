@@ -1,6 +1,6 @@
 # تجهيز نسخة المتجر لزر «حدّث المتجر» في لوحة التحكم
 # يشتغل عند الدفع إلى فرع deploy (Claude يدفع عليه لما يقول المالك «ارفعه») أو يدوياً من تبويب Actions.
-# يبني dist/matjari.zip (./build.sh) ويضعه مع notes.json (آخر تحديثات السجل) في Release بالوسم store-latest.
+# يبني dist/fenesipos.zip (./build.sh) ويضعه مع notes.json (آخر تحديثات السجل) في Release بالوسم store-latest.
 # المتجر يقرأه بمفتاح GitHub (قراءة فقط) المحفوظ في لوحة التحكم ← سجل التحديثات.
 name: Build store update
 
@@ -41,5 +41,5 @@ jobs:
         run: |
           VER=$(cat dist/public_html/version.txt)
           gh release delete store-latest --yes --cleanup-tag || true
-          gh release create store-latest dist/matjari.zip dist/notes.json \
+          gh release create store-latest dist/fenesipos.zip dist/notes.json \
             --title "Store $VER" --notes "$VER" --target "$GITHUB_SHA" --prerelease

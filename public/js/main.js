@@ -135,7 +135,7 @@ document.getElementById('year') && (document.getElementById('year').textContent 
       } else if (img) { img.remove(); a.classList.remove('has-logo'); }
       a.setAttribute('aria-label', `${st.name} — الصفحة الرئيسية`);
     });
-    if (document.title.includes('متجري')) document.title = document.title.replace('متجري', st.name);
+    if (document.title.includes('FenesiPos')) document.title = document.title.replace('FenesiPos', st.name);
     try { localStorage.setItem('mj-store', JSON.stringify({ name: st.name, logo: st.logo })); } catch (e) { /* */ }
   }
 
@@ -789,7 +789,7 @@ function applyStoreStatus(s) {
       document.body.classList.add('site-closed');
       document.body.insertAdjacentHTML('beforeend', `<div class="closed-screen" role="main">
         <div class="closed-box">
-          <div class="closed-logo"><span class="logo-text">${escT(s.store_name || 'متجري')}</span><span class="logo-dot"></span></div>
+          <div class="closed-logo"><span class="logo-text">${escT(s.store_name || 'FenesiPos')}</span><span class="logo-dot"></span></div>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>
           <h1>المتجر مغلق مؤقتاً</h1>
           <p>${escT(s.site_message)}</p>

@@ -417,7 +417,7 @@ class OrderController extends Controller
             'source' => $o->source ?? null,
             'cancel_reason' => $o->cancel_reason ?? null,
         ] + \App\Services\OrderRequests::forOrder($o) + [
-            'store' => ['name' => $store['name_ar'] ?? 'متجري', 'name_en' => $store['name_en'] ?? '', 'email' => $store['email'] ?? '', 'phone' => $store['phone'] ?? '', 'url' => url('/'), 'logo' => $this->settings->logoUrl(false)],
+            'store' => ['name' => $store['name_ar'] ?? 'FenesiPos', 'name_en' => $store['name_en'] ?? '', 'email' => $store['email'] ?? '', 'phone' => $store['phone'] ?? '', 'url' => url('/'), 'logo' => $this->settings->logoUrl(false)],
         ];
     }
 

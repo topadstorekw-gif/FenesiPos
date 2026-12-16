@@ -9,9 +9,9 @@ use RuntimeException;
 use ZipArchive;
 
 /**
- * زر «حدّث المتجر»: GitHub Actions (release.yml) يبني matjari.zip ويضعه في Release بالوسم store-latest،
+ * زر «حدّث المتجر»: GitHub Actions (release.yml) يبني fenesipos.zip ويضعه في Release بالوسم store-latest،
  * والمتجر ينزّله بمفتاح GitHub (قراءة فقط، محفوظ مشفّراً في Settings updater.token) ويركّبه فوق نفسه:
- * - matjari-app/* ← base_path() (عدا .env و storage/)، public_html/* ← public_path() (عدا uploads/ و install.php)
+ * - fenesipos-app/* ← base_path() (عدا .env و storage/)، public_html/* ← public_path() (عدا uploads/ و install.php)
  * - يُنسخ فقط الملف المختلف، وتُحفظ نسخة من القديم في storage/app/updates/backup-* للرجوع عند الخطأ (rollback)
  * - بعدها طلب منفصل (finish) يشغّل migrations ويمسح الكاش بالكود الجديد
  */
@@ -32,10 +32,10 @@ class Updater
         return storage_path('app/updates');
     }
 
-    /** على السيرفر فقط (matjari-app بجانب public_html) — حتى لا يكتب فوق ملفات التطوير */
+    /** على السيرفر فقط (fenesipos-app بجانب public_html) — حتى لا يكتب فوق ملفات التطوير */
     public static function supported(): bool
     {
-        return is_dir(public_path('../matjari-app')) && realpath(base_path()) === realpath(public_path('../matjari-app'));
+        return is_dir(public_path('../fenesipos-app')) && realpath(base_path()) === realpath(public_path('../fenesipos-app'));
     }
 
     public function token(): ?string
@@ -66,7 +66,7 @@ class Updater
     {
         $token = $this->token() ?? throw new RuntimeException('أضف مفتاح GitHub أولاً.');
 
-        return Http::withToken($token)->withHeaders(['Accept' => $accept, 'X-GitHub-Api-Version' => '2022-11-28', 'User-Agent' => 'matjari-updater'])->timeout(30);
+        return Http::withToken($token)->withHeaders(['Accept' => $accept, 'X-GitHub-Api-Version' => '2022-11-28', 'User-Agent' => 'fenesipos-updater'])->timeout(30);
     }
 
     /** آخر نسخة جاهزة في GitHub: {version, published_at, assets: {name: api_url}} */
@@ -77,7 +77,7 @@ class Updater
             throw new RuntimeException('مفتاح GitHub غير صحيح أو انتهت صلاحيته. أنشئ مفتاحاً جديداً.');
         }
         if ($r->status() === 404) {
-            throw new RuntimeException('لا توجد نسخة جاهزة بعد في GitHub (أو المفتاح ما عنده صلاحية على مستودع matjari).');
+            throw new RuntimeException('لا توجد نسخة جاهزة بعد في GitHub (أو المفتاح ما عنده صلاحية على مستودع fenesipos).');
         }
         if (! $r->ok()) {
             throw new RuntimeException('تعذّر الاتصال بـ GitHub ('.$r->status().').');
@@ -113,13 +113,13 @@ class Updater
         });
     }
 
-    /** ينزّل matjari.zip من GitHub إلى storage/app/updates */
+    /** ينزّل fenesipos.zip من GitHub إلى storage/app/updates */
     public function download(): string
     {
         $rel = $this->release();
-        $url = $rel['assets']['matjari.zip'] ?? throw new RuntimeException('ملف التحديث غير موجود في GitHub.');
+        $url = $rel['assets']['fenesipos.zip'] ?? throw new RuntimeException('ملف التحديث غير موجود في GitHub.');
         is_dir(self::dir()) || mkdir(self::dir(), 0755, true);
-        $zip = self::dir().'/matjari-'.preg_replace('/\D/', '', $rel['version']).'.zip';
+        $zip = self::dir().'/fenesipos-'.preg_replace('/\D/', '', $rel['version']).'.zip';
         $r = $this->gh('application/octet-stream')->timeout(600)->withOptions(['sink' => $zip])->get($url);
         if (! $r->ok() || ! is_file($zip) || filesize($zip) < 1024) {
             @unlink($zip);
@@ -144,8 +144,8 @@ class Updater
         $z->extractTo($tmp) || throw new RuntimeException('تعذّر فك ملف التحديث (مساحة السيرفر؟).');
         $z->close();
         try {
-            (is_dir("$tmp/matjari-app/app") && is_file("$tmp/public_html/index.php")) || throw new RuntimeException('ملف التحديث غير صحيح.');
-            $plan = array_merge($this->plan("$tmp/matjari-app", $appRoot, self::APP_SKIP), $this->plan("$tmp/public_html", $publicRoot, self::PUBLIC_SKIP));
+            (is_dir("$tmp/fenesipos-app/app") && is_file("$tmp/public_html/index.php")) || throw new RuntimeException('ملف التحديث غير صحيح.');
+            $plan = array_merge($this->plan("$tmp/fenesipos-app", $appRoot, self::APP_SKIP), $this->plan("$tmp/public_html", $publicRoot, self::PUBLIC_SKIP));
             // تأكد من صلاحية الكتابة قبل البدء (حتى لا يصير تحديث نصفي)
             $blocked = [];
             foreach ($plan as [$src, $dst]) {

@@ -30,7 +30,7 @@ class BackupController extends Controller
             'upload_limit' => min($this->bytes((string) ini_get('upload_max_filesize')), $this->bytes((string) ini_get('post_max_size'))),
             'free_space' => @disk_free_space(storage_path()) ?: null,
             'uploads_size' => $this->dirSize(public_path('uploads')),
-            'folder' => 'matjari-app/storage/'.Backup::DIR,
+            'folder' => 'fenesipos-app/storage/'.Backup::DIR,
             'auto' => app(BackupAuto::class)->present(),
         ]);
     }
@@ -149,7 +149,7 @@ class BackupController extends Controller
             }
             $info = Backup::inspect($path);
             if (! ($info['valid'] ?? false)) {
-                throw new RuntimeException('هذا الملف ليس نسخة احتياطية من متجري.');
+                throw new RuntimeException('هذا الملف ليس نسخة احتياطية من FenesiPos.');
             }
             $key = Backup::appKey($path, $request->input('password'));
             // نسخة أمان تلقائية من الوضع الحالي قبل الاستعادة (للتراجع)

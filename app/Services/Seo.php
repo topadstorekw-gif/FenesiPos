@@ -27,7 +27,7 @@ class Seo
 
     public static function storeName(): string
     {
-        return (string) (self::get('store')['name_ar'] ?? '') ?: 'متجري';
+        return (string) (self::get('store')['name_ar'] ?? '') ?: 'FenesiPos';
     }
 
     /** وصف المتجر الافتراضي في جوجل */
@@ -163,7 +163,7 @@ class Seo
         $ga = preg_match('/^G-[A-Z0-9]{4,20}$/', strtoupper(trim((string) ($seo['ga4_id'] ?? '')))) ? strtoupper(trim($seo['ga4_id'])) : null;
         $gtm = preg_match('/^GTM-[A-Z0-9]{4,12}$/', strtoupper(trim((string) ($seo['gtm_id'] ?? '')))) ? strtoupper(trim($seo['gtm_id'])) : null;
         $tags = array_filter([
-            '<meta name="generator" content="matjari" data-seo-common>',
+            '<meta name="generator" content="fenesipos" data-seo-common>',
             ...self::darkTags($html),
             self::oldPriceTag($html),
             self::footerColorTag($html),
@@ -196,7 +196,7 @@ class Seo
             $html = str_replace('<main class="cart-page product-page">', '<main class="cart-page product-page pp-'.$ps.'">', $html);
         }
 
-        // اسم المتجر وشعاره من الخادم — حتى لا تظهر كلمة «متجري» لحظة قبل تحميل js/main.js (أول زيارة)
+        // اسم المتجر وشعاره من الخادم — حتى لا تظهر كلمة «FenesiPos» لحظة قبل تحميل js/main.js (أول زيارة)
         $html = self::brand($html);
 
         // الأشكال حسب جهاز الزائر (كمبيوتر/تابلت/جوال) — data-dv على <html> + سكربت صغير يصحّح الآيباد (نص متصفحه مثل الماك)
@@ -237,14 +237,14 @@ class Seo
         return preg_replace_callback('#</head>#', fn () => implode("\n", $tags)."\n</head>", $html, 1);
     }
 
-    /** يكتب اسم المتجر الحقيقي مكان «متجري» في الصفحة والعنوان، ويضيف الشعار للهيدر (مثل header() في js/main.js) */
+    /** يكتب اسم المتجر الحقيقي مكان «FenesiPos» في الصفحة والعنوان، ويضيف الشعار للهيدر (مثل header() في js/main.js) */
     private static function brand(string $html): string
     {
         $st = Site::data()['store'] ?? [];
-        $name = trim((string) ($st['name'] ?? '')) ?: 'متجري';
-        if ($name !== 'متجري') {
-            $html = str_replace('<span class="logo-text">متجري</span>', '<span class="logo-text">'.e($name).'</span>', $html);
-            $html = preg_replace_callback('#<title>(.*?)</title>#s', fn ($m) => '<title>'.str_replace('متجري', e($name), $m[1]).'</title>', $html, 1);
+        $name = trim((string) ($st['name'] ?? '')) ?: 'FenesiPos';
+        if ($name !== 'FenesiPos') {
+            $html = str_replace('<span class="logo-text">FenesiPos</span>', '<span class="logo-text">'.e($name).'</span>', $html);
+            $html = preg_replace_callback('#<title>(.*?)</title>#s', fn ($m) => '<title>'.str_replace('FenesiPos', e($name), $m[1]).'</title>', $html, 1);
         }
         $logo = (string) ($st['logo'] ?? '');
         if ($logo !== '') {

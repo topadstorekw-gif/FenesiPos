@@ -53,7 +53,7 @@ class SettingsController extends Controller
         if (! $mailer->configured()) {
             return response()->json(['error' => ['message' => 'احفظ إعدادات البريد أولاً (الخادم وبريد المرسل).']], 422);
         }
-        $store = $this->settings->get('store')['name_ar'] ?? 'متجري';
+        $store = $this->settings->get('store')['name_ar'] ?? 'FenesiPos';
         $err = $mailer->send($to, new StoreEmail(
             subjectLine: "رسالة تجريبية من {$store}",
             heading: 'إعدادات البريد تعمل ✓',

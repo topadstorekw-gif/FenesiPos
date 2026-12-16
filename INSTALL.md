@@ -1,4 +1,4 @@
-# تركيب متجري على aaPanel (بدون أوامر)
+# تركيب FenesiPos على aaPanel (بدون أوامر)
 
 المثال هنا لموقع `topadstore.com`، ومساره في aaPanel:
 `/www/wwwroot/topadstore.com`
@@ -13,21 +13,21 @@
 ## 2) إنشاء قاعدة البيانات
 
 1. **Databases ← Add database**.
-2. اكتب اسم قاعدة البيانات، مثلاً `matjari`، واسم مستخدم وكلمة مرور.
+2. اكتب اسم قاعدة البيانات، مثلاً `fenesipos`، واسم مستخدم وكلمة مرور.
 3. اضغط **Submit**، واحتفظ بالاسم والمستخدم وكلمة المرور.
 
 ## 3) رفع الملفات
 
 1. **Files** ← ادخل `/www/wwwroot/topadstore.com`.
 2. احذف الملفات الافتراضية الموجودة فيه، مثل `index.html` و `404.html`. **لا تحذف** الملف `.user.ini` إن ظهر.
-3. ارفع `matjari.zip` داخل هذا المجلد.
+3. ارفع `fenesipos.zip` داخل هذا المجلد.
 4. اضغط على الملف بالزر الأيمن ← **Unzip**.
 
 النتيجة:
 
 ```
 topadstore.com/
-├── matjari-app/    ← ملفات النظام
+├── fenesipos-app/    ← ملفات النظام
 ├── public_html/    ← ملفات المتجر
 └── INSTALL.md
 ```
@@ -37,7 +37,7 @@ topadstore.com/
 1. **Website** ← اضغط على اسم الموقع ← **Site directory**.
 2. في **Running directory** اختر `/public_html` ← **Save**.
 
-بهذا يفتح المتصفح مجلد `public_html` فقط، ولا يستطيع أحد الوصول إلى `matjari-app`.
+بهذا يفتح المتصفح مجلد `public_html` فقط، ولا يستطيع أحد الوصول إلى `fenesipos-app`.
 
 ## 5) قواعد الروابط
 
@@ -63,7 +63,7 @@ topadstore.com/
 
 ## تحديث المتجر لاحقاً
 
-ارفع ملف التحديث وفكّه في نفس المكان واختر **استبدال** الملفات. لا تحذف `matjari-app/.env`، فهو يحتوي على إعدادات قاعدة البيانات.
+ارفع ملف التحديث وفكّه في نفس المكان واختر **استبدال** الملفات. لا تحذف `fenesipos-app/.env`، فهو يحتوي على إعدادات قاعدة البيانات.
 
 - لا تحذف مجلد `public_html/uploads`: فيه الصور التي رفعتها من لوحة التحكم.
 - إذا كان التحديث فيه جداول جديدة، يظهر لك في أعلى لوحة التحكم شريط **«يوجد تحديث لقاعدة البيانات»**. اضغط **تحديث الآن** (يظهر للمالك فقط). بياناتك الحالية لا تتأثر.
@@ -78,7 +78,7 @@ topadstore.com/
 | `Call to undefined function putenv()` | راجع الخطوة 1: احذف `putenv` من Disabled functions |
 | `open_basedir restriction` | **Website** ← الموقع ← **Site directory** ← أطفئ **Anti-XSS attack** ← Save |
 | «تعذّر الاتصال بقاعدة البيانات» | تأكد من الاسم والمستخدم وكلمة المرور من الخطوة 2 |
-| خطأ بعد التركيب | السجلات في `matjari-app/storage/logs` |
+| خطأ بعد التركيب | السجلات في `fenesipos-app/storage/logs` |
 | «تعذّر إنشاء مجلد الصور» عند رفع صورة قسم | **Files** ← `public_html/uploads` ← **Permission**: `755` والمالك `www` ← طبّقها على المجلدات الفرعية |
 | «حجم الملف أكبر من المسموح» | **App Store** ← PHP ← **Setting** ← **Configuration** ← ارفع `upload_max_filesize` و `post_max_size` إلى `10M` |
 

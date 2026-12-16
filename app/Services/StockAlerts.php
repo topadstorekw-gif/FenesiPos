@@ -42,7 +42,7 @@ class StockAlerts
             ->join('product_variants as v', fn ($j) => $j->on('v.product_id', '=', 'p.id')->whereRaw('v.id = (select min(id) from product_variants where product_id = p.id)'))
             ->whereIn('p.id', $productIds)->where('p.is_visible', true)->where('v.stock_qty', '>', 0)
             ->get(['p.id', 'p.slug', 'p.name_ar', 'v.price', 'v.compare_at_price']);
-        $store = $this->settings->get('store')['name_ar'] ?? 'متجري';
+        $store = $this->settings->get('store')['name_ar'] ?? 'FenesiPos';
         $sent = 0;
         foreach ($products as $p) {
             $img = DB::table('product_images')->where('product_id', $p->id)->orderBy('sort_order')->orderBy('id')->value('url');

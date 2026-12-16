@@ -20,7 +20,7 @@ class SeoController extends Controller
     {
         return response()->json([
             'seo' => $this->settings->get('seo'),
-            'store' => ['name' => $this->settings->get('store')['name_ar'] ?? 'متجري', 'logo' => $this->settings->get('store')['logo'] ?? null],
+            'store' => ['name' => $this->settings->get('store')['name_ar'] ?? 'FenesiPos', 'logo' => $this->settings->get('store')['logo'] ?? null],
             'urls' => ['home' => url('/'), 'sitemap' => url('/sitemap.xml'), 'robots' => url('/robots.txt')],
             'checks' => $this->checks(),
             'merchant' => $this->merchant(),

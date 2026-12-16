@@ -241,7 +241,7 @@ class StoreProductController extends Controller
 
     private function storeName(): string
     {
-        return $this->settings->get('store')['name_ar'] ?? 'متجري';
+        return $this->settings->get('store')['name_ar'] ?? 'FenesiPos';
     }
 
     /** يحذف <title> الأصلي ويضيف وسوم SEO أول <head>، وبيانات المنتج قبل سكربتات الصفحة */

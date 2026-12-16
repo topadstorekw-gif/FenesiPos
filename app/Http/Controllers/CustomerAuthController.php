@@ -440,7 +440,7 @@ class CustomerAuthController extends Controller
 
     private function store(): array
     {
-        return ['name' => $this->settings->get('store')['name_ar'] ?? 'متجري', 'url' => url('/')];
+        return ['name' => $this->settings->get('store')['name_ar'] ?? 'FenesiPos', 'url' => url('/')];
     }
 
     private function fail(string $msg, int $status): JsonResponse

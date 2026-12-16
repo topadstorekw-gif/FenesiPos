@@ -1,4 +1,4 @@
-# متجري
+# FenesiPos
 
 متجر إلكتروني: واجهة HTML + Laravel 13 + MySQL / MariaDB.
 
@@ -34,4 +34,4 @@ php artisan migrate --seed
 php artisan serve
 ```
 
-ملف التركيب للسيرفر: `./build.sh` ← `dist/matjari.zip`. طريقة التركيب في `INSTALL.md`.
+ملف التركيب للسيرفر: `./build.sh` ← `dist/fenesipos.zip`. طريقة التركيب في `INSTALL.md`.

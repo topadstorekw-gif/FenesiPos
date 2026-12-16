@@ -199,7 +199,7 @@ class Merchant
     public static function feed(): string
     {
         return Cache::remember(self::CACHE, 1800, function () {
-            $store = (string) (app(Settings::class)->get('store')['name_ar'] ?? '') ?: 'متجري';
+            $store = (string) (app(Settings::class)->get('store')['name_ar'] ?? '') ?: 'FenesiPos';
             [$hMin, $hMax] = self::handling();
             $money = fn ($n) => number_format((float) $n, 3, '.', '').' KWD';
             $out = [];

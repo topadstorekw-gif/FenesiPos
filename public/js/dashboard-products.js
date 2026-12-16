@@ -281,7 +281,7 @@
   // المحرر
   // =====================================================================
   const form = $('pedit');
-  let editingId = null, state = null, dirty = false, quill = null, slugTouched = false, sourceMode = false, storeName = 'متجري';
+  let editingId = null, state = null, dirty = false, quill = null, slugTouched = false, sourceMode = false, storeName = 'FenesiPos';
 
   // زر الرجوع في المتصفح/سفاري: فتح المحرر يضيف خطوة في السجل (#products/<id>)، والرجوع يقفله ويعرض القائمة
   let pePushed = false;

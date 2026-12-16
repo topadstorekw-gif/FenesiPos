@@ -31,8 +31,8 @@ class Settings
             'minicart_style' => 'classic',
         ],
         'store' => [
-            'name_ar' => 'متجري',
-            'name_en' => 'Matjari',
+            'name_ar' => 'FenesiPos',
+            'name_en' => 'FenesiPos',
             'email' => '',
             'phone' => '',
             // شعار المتجر (يظهر في رسائل البريد والفاتورة): 512px وصورة صغيرة 192px

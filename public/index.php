@@ -6,9 +6,9 @@ use Illuminate\Http\Request;
 define('LARAVEL_START', microtime(true));
 
 // مكان ملفات Laravel:
-// - على السيرفر: مجلد matjari-app بجانب public_html (أكثر أماناً، لا يمكن فتحه من المتصفح)
+// - على السيرفر: مجلد fenesipos-app بجانب public_html (أكثر أماناً، لا يمكن فتحه من المتصفح)
 // - أثناء التطوير: المجلد الأب
-$base = is_dir(__DIR__.'/../matjari-app') ? __DIR__.'/../matjari-app' : __DIR__.'/..';
+$base = is_dir(__DIR__.'/../fenesipos-app') ? __DIR__.'/../fenesipos-app' : __DIR__.'/..';
 
 // الموقع غير مركّب بعد: افتح معالج التركيب
 if (! file_exists($base.'/.env') && file_exists(__DIR__.'/install.php')) {

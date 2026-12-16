@@ -2,12 +2,12 @@
 
 > اقرأ هذا الملف أولاً في أي محادثة جديدة. آخر تحديث: **2026-12-13** (آخر commit للمتجر: `e8b1257`).
 > الهدف القادم: **تطبيق إدارة المتجر (آيفون، Flutter)** في المستودع `topadstorekw-gif/ControlAppAdmin` (Bundle ID `com.topadstore.admin`)
-> يستخدم نفس واجهات لوحة التحكم ونقطة البيع الموجودة هنا (المستودع `topadstorekw-gif/matjari`). هذا الملف يجمع كل ما يحتاجه التطبيق.
+> يستخدم نفس واجهات لوحة التحكم ونقطة البيع الموجودة هنا (المستودع `topadstorekw-gif/FenesiPos`). هذا الملف يجمع كل ما يحتاجه التطبيق.
 > النسخة القديمة من هذا الملف (تاريخ دمج SYSTEMPOS) في سجل git قبل هذا التحديث.
 
 ## قواعد المالك (ثابتة)
 - المالك لا يبرمج ويكتب بالعربي (لهجة كويتية): الرد بالعربي ببساطة.
-- بدون صور شاشة للمالك في المتجر (صور الفحص لنفسك فقط). zip فقط عند «ارسله zip» (`./build.sh` ← `dist/matjari.zip`).
+- بدون صور شاشة للمالك في المتجر (صور الفحص لنفسك فقط). zip فقط عند «ارسله zip» (`./build.sh` ← `dist/fenesipos.zip`).
 - commit + push بعد كل ميزة. مدخل في **أول** `resources/changelog.json` (الأحدث أولاً، `migration: true` إذا يحتاج «تحديث الآن»)، والـ commit hash في commit لاحق.
 - حدّث `docs/POS_README.md` و `docs/POS_API.md` و `CLAUDE.md` وهذا الملف مع كل تغيير.
 - لا `.env` ولا `routes/zz_devlogin.php` في git (احذف سطر devlogin من routes/web.php قبل الـ commit).
@@ -15,8 +15,8 @@
 
 ## البيئة المحلية (للمطوّر)
 - Laravel + PHP 8.3 + MariaDB. تشغيل القاعدة: `(mariadbd --user=mysql >/dev/null 2>&1 &)`.
-- الاختبارات: `DB_CONNECTION=mysql DB_DATABASE=matjari_test DB_USERNAME=t DB_PASSWORD=t php artisan test` (**121/121 ناجحة**).
-- قاعدة التطوير `matjari_dev` (مستخدم t / t). السيرفر: `php artisan serve --host=127.0.0.1 --port=8099`.
+- الاختبارات: `DB_CONNECTION=mysql DB_DATABASE=fenesipos_test DB_USERNAME=t DB_PASSWORD=t php artisan test` (**121/121 ناجحة**).
+- قاعدة التطوير `fenesipos_dev` (مستخدم t / t). السيرفر: `php artisan serve --host=127.0.0.1 --port=8099`.
 
 ---
 

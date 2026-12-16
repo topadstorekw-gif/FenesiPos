@@ -22,7 +22,7 @@ class Backup
     /** جداول لا نحفظ بياناتها (تُنشأ فارغة): الجلسات والكاش وطوابير المهام */
     public const SKIP_DATA = ['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'password_reset_tokens'];
 
-    private const STMT = "\n/*--matjari-stmt--*/\n";
+    private const STMT = "\n/*--fenesipos-stmt--*/\n";
 
     public static function dir(): string
     {
@@ -44,7 +44,7 @@ class Backup
             $out[] = ['name' => basename($f), 'size' => filesize($f), 'created_at' => $info['created_at'] ?? date('c', filemtime($f)),
                 'encrypted' => $info['encrypted'] ?? false, 'valid' => $info['valid'] ?? false, 'rows' => $info['rows'] ?? null,
                 'files' => $info['files'] ?? null, 'app_url' => $info['app_url'] ?? null, 'kind' => $info['kind'] ?? 'full',
-            'auto' => str_starts_with(basename($f), 'matjari-auto-')];
+            'auto' => str_starts_with(basename($f), 'fenesipos-auto-')];
         }
         usort($out, fn ($a, $b) => strcmp($b['created_at'], $a['created_at']));
 
@@ -70,15 +70,15 @@ class Backup
         $m = json_decode((string) $zip->getFromName('info.json'), true) ?: [];
         $zip->close();
 
-        return ($m['app'] ?? '') === 'matjari' ? $m + ['valid' => true] : ['valid' => false];
+        return ($m['app'] ?? '') === 'fenesipos' ? $m + ['valid' => true] : ['valid' => false];
     }
 
     /** ينشئ نسخة احتياطية كاملة، ويرجع اسم الملف */
     /**
      * $uploads=false: نسخة البيانات فقط (بدون الصور) — لنسخة البريد التلقائية؛ الاستعادة منها لا تمس الصور الموجودة.
-     * $prefix: بداية اسم الملف (matjari-auto للنسخ التلقائية). $dir: مجلد آخر غير مجلد النسخ (ملف مؤقت).
+     * $prefix: بداية اسم الملف (fenesipos-auto للنسخ التلقائية). $dir: مجلد آخر غير مجلد النسخ (ملف مؤقت).
      */
-    public function create(?string $password = null, bool $uploads = true, string $prefix = 'matjari-backup', ?string $dir = null): string
+    public function create(?string $password = null, bool $uploads = true, string $prefix = 'fenesipos-backup', ?string $dir = null): string
     {
         @set_time_limit(0);
         @ini_set('memory_limit', '512M');
@@ -119,7 +119,7 @@ class Backup
         $zip->addFromString('secrets.json', json_encode(['app_key' => config('app.key')]));
         $secure('secrets.json');
         $info = [
-            'app' => 'matjari', 'format' => 1, 'created_at' => now()->toIso8601String(),
+            'app' => 'fenesipos', 'format' => 1, 'created_at' => now()->toIso8601String(),
             'app_url' => config('app.url'), 'version' => trim((string) @file_get_contents(public_path('version.txt'))) ?: null,
             'tables' => $tables, 'rows' => $rows, 'files' => $files, 'encrypted' => $password !== null && $password !== '', 'kind' => $withUploads ? 'full' : 'data',
             'store' => app(Settings::class)->get('store')['name_ar'] ?? null,
@@ -140,7 +140,7 @@ class Backup
     {
         $pdo = DB::connection()->getPdo();
         $out = fopen($path, 'wb');
-        fwrite($out, "-- متجري: نسخة احتياطية لقاعدة البيانات ".date('c').self::STMT);
+        fwrite($out, "-- FenesiPos: نسخة احتياطية لقاعدة البيانات ".date('c').self::STMT);
         fwrite($out, 'SET FOREIGN_KEY_CHECKS=0'.self::STMT);
         fwrite($out, "SET NAMES utf8mb4".self::STMT);
         $tables = array_map(fn ($r) => array_values((array) $r)[0], DB::select('SHOW FULL TABLES WHERE Table_type = "BASE TABLE"'));
@@ -207,7 +207,7 @@ class Backup
         @ini_set('memory_limit', '512M');
         $info = self::inspect($file);
         if (! ($info['valid'] ?? false)) {
-            throw new RuntimeException('هذا الملف ليس نسخة احتياطية من متجري.');
+            throw new RuntimeException('هذا الملف ليس نسخة احتياطية من FenesiPos.');
         }
         $zip = new ZipArchive;
         $zip->open($file);
