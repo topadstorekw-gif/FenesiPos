@@ -1,0 +1,90 @@
+// بطاقة المنتج المشتركة بين صفحات المتجر — كل المنتجات من قاعدة البيانات فقط (لا توجد منتجات تجريبية)
+const Catalog = (function () {
+  // صورة بديلة لمنتج بدون صورة
+  const NO_IMG = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#f3f4f4"/><path d="M30 66l14-18 10 12 8-9 12 15z" fill="#d5d9d9"/><circle cx="62" cy="38" r="6" fill="#d5d9d9"/></svg>');
+  const IMG = { placeholder: NO_IMG };
+
+  const fmt = n => Number(n).toFixed(3);
+  // السعر بأسلوب أمازون: الرقم الكبير والفلوس أصغر
+  const priceHtml = n => {
+    const [whole, fils] = fmt(n).split('.');
+    return `<span class="pc-price"><span class="pc-cur">د.ك</span><span class="pc-whole">${whole}</span><span class="pc-fils">.${fils}</span></span>`;
+  };
+  const escH = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  // المنتجات المعروضة في الصفحة (لزر «أضف إلى السلة»)
+  const byId = {};
+
+  // بطاقة منتج من قاعدة البيانات
+  function dbCard(p) {
+    const id = 'db-' + p.id;
+    byId[id] = { id, canonical: id, name: p.name, img: p.image || NO_IMG, price: p.price, old: p.old, stock: p.stock, preorder: p.stock === 0 && !!p.preorder };
+    const url = '/p/' + encodeURIComponent(p.slug);
+    const off = p.old ? Math.round((1 - p.price / p.old) * 100) : 0;
+    return `<article class="pc" data-id="${id}">
+      <a href="${url}" class="pc-img">
+        <img src="${escH(p.image || NO_IMG)}" alt="${escH(p.alt || p.name)}" loading="lazy">
+      </a>
+      <div class="pc-body">
+        <a href="${url}" class="pc-name">${escH(p.name)}</a>
+        <div class="pc-prices">
+          ${off ? `<span class="pc-off">-${off}%</span>` : ''}
+          ${priceHtml(p.price)}
+        </div>
+        ${p.old ? `<div class="pc-old">السعر السابق: <s>${fmt(p.old)} د.ك</s></div>` : ''}
+        ${p.stock === 0 && p.preorder ? '<span class="pc-stock low">حجز مسبق</span>' : p.stock === 0 ? '<span class="pc-stock out">نفد من المخزون</span>' : p.stock <= (window.LOW_MAX || 5) ? `<span class="pc-stock low">${p.stock === 1 ? 'آخر قطعة' : `آخر ${p.stock} قطع`}</span>` : ''}
+        ${p.stock === 0 && p.preorder ? '<button type="button" class="pc-add" data-pre="1">احجز الآن</button>' : p.stock === 0 ? '<button type="button" class="pc-add" disabled>غير متوفر</button>' : '<button type="button" class="pc-add">أضف إلى السلة</button>'}
+      </div>
+    </article>`;
+  }
+
+  // بطاقات تحميل (رمادية) تظهر حتى تصل المنتجات من قاعدة البيانات
+  const skeleton = n => Array.from({ length: n }, () => `<article class="pc pc-skel" aria-hidden="true"><span class="pc-img"></span><div class="pc-body"><i></i><i></i><i class="s"></i></div></article>`).join('');
+
+  // صف منتجات: متحرك (تمرير) أو شبكة
+  const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>';
+  // style: شكل بطاقات المنتجات من لوحة التحكم (ps-<style>؛ classic أو فارغ = الشكل الأصلي)
+  function row(id, title, layout, cards, link, style) {
+    const ps = /^[a-z]+$/.test(style || '') && style !== 'classic' ? ' ps-' + style : '';
+    return `<section class="prow${ps}" aria-labelledby="t-${id}">
+      <div class="prow-head">
+        <h2 id="t-${id}">${escH(title)}</h2>
+        ${link ? `<a href="${escH(link)}" class="prow-all">عرض الكل${ARROW}</a>` : ''}
+      </div>
+      ${layout === 'grid'
+        ? `<div class="prow-grid">${cards}</div>`
+        : `<div class="prow-scroll">
+        <button type="button" class="prow-arrow prev" aria-label="السابق"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+        <div class="prow-track">${cards}</div>
+        <button type="button" class="prow-arrow next" aria-label="التالي"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+      </div>`}
+    </section>`;
+  }
+  // أسهم التمرير (الديسكتوب). في الصفحات العربية «التالي» يحرّك المحتوى لليسار
+  function arrows(scope) {
+    scope.querySelectorAll('.prow-scroll:not([data-arrows])').forEach(box => {
+      box.dataset.arrows = '1';
+      const track = box.querySelector('.prow-track');
+      const step = () => track.clientWidth * 0.8;
+      box.querySelector('.next').addEventListener('click', () => track.scrollBy({ left: -step(), behavior: 'smooth' }));
+      box.querySelector('.prev').addEventListener('click', () => track.scrollBy({ left: step(), behavior: 'smooth' }));
+      const update = () => {
+        const max = track.scrollWidth - track.clientWidth;
+        const pos = Math.abs(track.scrollLeft);
+        box.querySelector('.prev').hidden = pos < 5;
+        box.querySelector('.next').hidden = pos > max - 5;
+      };
+      track.addEventListener('scroll', update, { passive: true });
+      // في الجوال يتغيّر ارتفاع الشاشة مع ظهور/اختفاء شريط المتصفح أثناء التمرير: نتجاهله ونحدّث مع تغيّر العرض فقط
+      let w = innerWidth, raf = 0;
+      window.addEventListener('resize', () => {
+        if (innerWidth === w || raf) return;
+        w = innerWidth;
+        raf = requestAnimationFrame(() => { raf = 0; update(); });
+      });
+      update();
+    });
+  }
+
+  return { IMG, byId, dbCard, fmt, priceHtml, skeleton, row, arrows };
+})();

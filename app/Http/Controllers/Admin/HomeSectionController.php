@@ -1,0 +1,514 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+
+/** واجهة المتجر: أقسام الصفحة الرئيسية وترتيبها، ومنتجات كل قسم */
+class HomeSectionController extends Controller
+{
+    public const CACHE_KEY = 'home.data';
+    /** بوكس العروض: لون الخلفية الافتراضي (برتقالي) */
+    public const DEALS_BG = '#ec6b2c';
+    /** بطاقات الأقسام: الأشكال المتاحة (classic = التصميم الأصلي) */
+    public const CARD_STYLES = ['classic', 'soft', 'circles', 'dark', 'pastel', 'feature'];
+    /** أقسام المنتجات: أشكال بطاقة المنتج (classic = التصميم الأصلي) */
+    public const PRODUCT_STYLES = ['classic', 'clean', 'circle', 'fab', 'dark', 'tag', 'band', 'row', 'tall', 'shelf', 'mini',
+        'polaroid', 'ovbtn', 'orange', 'navy', 'top', 'price', 'overlay', 'sticker', 'pastel', 'line'];
+
+    public const SOURCES = ['category' => 'من قسم', 'latest' => 'أحدث المنتجات', 'best' => 'الأكثر مبيعاً (من الطلبات)', 'sale' => 'المنتجات المخفّضة', 'featured' => 'المنتجات المميزة'];
+
+    /** GET /api/home — الصفحة الرئيسية للمتجر بالترتيب، مع منتجات كل قسم */
+    public static function publicData(): array
+    {
+        if (! \App\Support\Has::table('home_sections')) {
+            return ['sections' => null];   // قبل تحديث قاعدة البيانات: المتجر يعرض التصميم الحالي
+        }
+
+        return Cache::remember(self::CACHE_KEY, 300, function () {
+            $out = [];
+            $sections = DB::table('home_sections')->where('is_active', true)->orderBy('sort_order')->orderBy('id')->get();
+            $active = DB::table('categories')->where('is_active', true)->pluck('name_ar', 'id');
+            $slugs = DB::table('categories')->where('is_active', true)->pluck('slug', 'id');
+            foreach ($sections as $s) {
+                if ($s->type === 'categories') {
+                    $out[] = ['type' => 'categories', 'title' => $s->title, 'style' => self::cardStyle($s), 'cards' => self::cards($s)];
+                    continue;
+                }
+                if ($s->type === 'deals') {
+                    // بوكس العروض: المنتجات المخفّضة تلقائياً بخلفية ملوّنة
+                    if ($products = self::products($s)) {
+                        $out[] = ['type' => 'deals', 'id' => $s->id, 'title' => $s->title, 'bg' => self::dealsBg($s),
+                            'link' => $s->show_link ? '/deals' : null, 'products' => $products];
+                    }
+                    continue;
+                }
+                if ($s->type !== 'products') {
+                    $out[] = ['type' => $s->type, 'title' => $s->title];
+                    continue;
+                }
+                $cats = array_values(array_filter(self::catIds($s), fn ($id) => isset($active[$id])));
+                if ($s->source === 'category' && ! $cats) {
+                    continue;   // كل أقسامه مخفية أو محذوفة
+                }
+                $products = self::products($s);
+                if (! $products) {
+                    continue;   // لا نعرض قسماً فارغاً
+                }
+                $out[] = [
+                    'type' => 'products', 'id' => $s->id, 'title' => $s->title ?: ($active[$cats[0]] ?? ''), 'layout' => $s->layout,
+                    'style' => self::productStyle($s),
+                    // «عرض الكل» لقسم واحد فقط: يفتح صفحة القسم
+                    'link' => $s->show_link && $s->source === 'category' && count($cats) === 1 ? '/c/'.rawurlencode($slugs[$cats[0]]) : null,
+                    'products' => $products,
+                ];
+            }
+
+            return ['sections' => $out];
+        });
+    }
+
+    /**
+     * بطاقات الأقسام للمتجر: كل بطاقة لها عنوان وحتى 4 أقسام (صورة واسم)
+     * null = لم تُضبط بعد (يبقى تصميم المتجر الحالي)، [] = لا توجد بطاقات ظاهرة
+     */
+    public static function cards(object $s): ?array
+    {
+        $cfg = json_decode($s->config ?? 'null', true);
+        if (! is_array($cfg) || ! array_key_exists('cards', $cfg)) {
+            // لم تُضبط بعد: بطاقات تلقائية من الأقسام الرئيسية وأقسامها الفرعية (من قاعدة البيانات)
+            $all = DB::table('categories')->where('is_active', true)->orderBy('sort_order')->orderBy('id')->get(['id', 'parent_id', 'name_ar']);
+            $cfg = ['cards' => $all->whereNull('parent_id')->take(4)->map(function ($top) use ($all) {
+                $kids = $all->where('parent_id', $top->id)->take(4)->pluck('id')->all();
+
+                return ['title' => $top->name_ar, 'category_ids' => $kids ?: [$top->id]];
+            })->values()->all()];
+        }
+        $ids = collect($cfg['cards'])->pluck('category_ids')->flatten()->unique()->all();
+        $cats = DB::table('categories as c')->leftJoin('media as m', 'm.id', '=', 'c.media_id')
+            ->whereIn('c.id', $ids ?: [0])->where('c.is_active', true)
+            ->get(['c.id', 'c.slug', 'c.name_ar', 'c.image_url', 'm.alt'])->keyBy('id');
+        $out = [];
+        foreach ($cfg['cards'] as $card) {
+            $items = [];
+            foreach ($card['category_ids'] ?? [] as $id) {
+                if ($c = $cats[$id] ?? null) {
+                    $items[] = ['id' => $c->id, 'name' => $c->name_ar, 'image' => $c->image_url, 'alt' => $c->alt ?: $c->name_ar,
+                        'link' => '/c/'.rawurlencode($c->slug)];
+                }
+            }
+            if ($items) {
+                // «عرض المزيد»: قسم واحد ← صفحته، أكثر من قسم ← كل منتجات أقسام البطاقة معاً
+                $link = count($items) > 1 && isset($s->id) ? "/h/{$s->id}/".count($out) : $items[0]['link'];
+                $out[] = ['title' => $card['title'], 'items' => $items, 'link' => $link];
+            }
+        }
+
+        return $out;
+    }
+
+    /** أقسام البلوك: category_ids، أو category_id للبلوكات القديمة */
+    public static function catIds(object $s): array
+    {
+        $ids = json_decode($s->category_ids ?? 'null', true);
+        if (! is_array($ids) || ! $ids) {
+            $ids = $s->category_id ? [(int) $s->category_id] : [];
+        }
+
+        return array_values(array_unique(array_map('intval', $ids)));
+    }
+
+    /** شكل بطاقات الأقسام لهذا البلوك (config.style) */
+    public static function cardStyle(object $s): string
+    {
+        $st = json_decode($s->config ?? 'null', true)['style'] ?? null;
+
+        return in_array($st, self::CARD_STYLES, true) ? $st : 'classic';
+    }
+
+    /** شكل بطاقات المنتجات لقسم منتجات (config.style) */
+    public static function productStyle(object $s): string
+    {
+        $st = json_decode($s->config ?? 'null', true)['style'] ?? null;
+
+        return in_array($st, self::PRODUCT_STYLES, true) ? $st : 'classic';
+    }
+
+    /** لون خلفية بوكس العروض (#rrggbb) */
+    public static function dealsBg(object $s): string
+    {
+        $bg = json_decode($s->config ?? 'null', true)['bg'] ?? null;
+
+        return is_string($bg) && preg_match('/^#[0-9a-f]{6}$/i', $bg) ? strtolower($bg) : self::DEALS_BG;
+    }
+
+    /** منتجات قسم: الظاهرة فقط، مع السعر والمخزون والصورة الأولى */
+    public static function products(object $s): array
+    {
+        $deals = ($s->type ?? null) === 'deals';
+        if ($s->source === 'best') {
+            $limit = max(1, min(24, (int) $s->item_limit));
+
+            return \App\Services\ProductBlocks::cards(\App\Services\ProductBlocks::bestSellers($limit));
+        }
+        $q = DB::table('products as p')
+            ->join('product_variants as v', fn ($j) => $j->on('v.product_id', '=', 'p.id')->whereRaw('v.id = (select min(id) from product_variants where product_id = p.id)'))
+            ->where('p.is_visible', true);
+
+        if ($s->source === 'category') {
+            // القسم وكل أقسامه الفرعية
+            $ids = DB::table('categories')->whereIn('id', self::catIds($s))->where('is_active', true)->pluck('id')->all();
+            for ($level = $ids, $i = 0; $level && $i < 6; $i++) {
+                $level = DB::table('categories')->whereIn('parent_id', $level)->where('is_active', true)->pluck('id')->all();
+                $ids = array_merge($ids, $level);
+            }
+            $q->where(fn ($w) => $w->whereIn('p.category_id', $ids)
+                ->orWhereExists(fn ($e) => $e->from('category_product')->whereColumn('product_id', 'p.id')->whereIn('category_id', $ids)));
+        }
+        if ($s->source === 'sale' || $deals) {
+            $q->whereNotNull('v.compare_at_price')->whereColumn('v.compare_at_price', '>', 'v.price');
+        }
+        if ($deals) {
+            $q->orderByRaw('v.stock_qty = 0')->orderByRaw('(v.compare_at_price - v.price) / v.compare_at_price DESC');   // المتوفر ثم الخصم الأكبر
+        }
+        if ($s->source === 'featured') {
+            $q->where('p.is_featured', true);
+        }
+        $rows = $q->orderByRaw('v.stock_qty = 0')->orderByDesc('p.created_at')->orderByDesc('p.id')
+            ->limit(max(1, min(24, (int) $s->item_limit)))
+            ->get(['p.id', 'p.slug', 'p.name_ar', 'p.name_en', \App\Services\Catalog::preorderCol(), 'v.price', 'v.compare_at_price', 'v.stock_qty']);
+        $images = DB::table('product_images')->whereIn('product_id', $rows->pluck('id'))->orderBy('sort_order')->orderBy('id')->get()->groupBy('product_id');
+
+        return $rows->map(function ($r) use ($images) {
+            $img = ($images[$r->id] ?? collect())->first();
+
+            return [
+                'id' => $r->id, 'slug' => $r->slug, 'name' => $r->name_ar,
+                'price' => (float) $r->price, 'old' => $r->compare_at_price !== null ? (float) $r->compare_at_price : null,
+                'stock' => (int) $r->stock_qty, 'preorder' => (bool) $r->preorder, 'name_en' => $r->name_en, 'image' => $img->url ?? null, 'alt' => $img->alt_ar ?? $r->name_ar,
+            ];
+        })->all();
+    }
+
+    /** GET /api/admin/home-sections */
+    public function index(): JsonResponse
+    {
+        $rows = DB::table('home_sections')->orderBy('sort_order')->orderBy('id')->get();
+
+        return response()->json([
+            'sections' => $rows->map(fn ($s) => $this->present($s)),
+            'sources' => self::SOURCES,
+        ]);
+    }
+
+    /** POST /api/admin/home-sections — قسم منتجات جديد */
+    public function store(Request $request): JsonResponse
+    {
+        // بلوك بطاقات أقسام جديد (يمكن تكراره في أكثر من مكان بالصفحة)
+        if ($request->input('type') === 'categories') {
+            $title = $request->validate(['title' => ['nullable', 'string', 'max:120']])['title'] ?? null;
+            $id = DB::table('home_sections')->insertGetId([
+                'type' => 'categories', 'title' => $title ?: 'بطاقات الأقسام', 'config' => json_encode(['cards' => []]),
+                'sort_order' => (int) DB::table('home_sections')->max('sort_order') + 1,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $this->touch($request, 'home.create', $id);
+
+            return response()->json(['section' => $this->find($id), 'message' => 'تمت إضافة بلوك بطاقات أقسام. أضف البطاقات الآن.'], 201);
+        }
+        if ($request->input('type') === 'deals') {
+            $d = $this->dealsValidated($request);
+            $id = DB::table('home_sections')->insertGetId($d + [
+                'type' => 'deals', 'source' => 'sale',
+                'sort_order' => (int) DB::table('home_sections')->max('sort_order') + 1,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $this->touch($request, 'home.create', $id);
+
+            return response()->json(['section' => $this->find($id), 'message' => 'تمت إضافة بوكس العروض إلى الصفحة الرئيسية.'], 201);
+        }
+        $d = $this->validated($request);
+        $id = DB::table('home_sections')->insertGetId($d + [
+            'type' => 'products',
+            'sort_order' => (int) DB::table('home_sections')->max('sort_order') + 1,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->touch($request, 'home.create', $id);
+
+        return response()->json(['section' => $this->find($id), 'message' => 'تمت إضافة القسم إلى الصفحة الرئيسية.'], 201);
+    }
+
+    /** POST /api/admin/home-sections/{id} */
+    public function update(Request $request, int $id): JsonResponse
+    {
+        $s = DB::table('home_sections')->find($id) ?? abort(404, 'القسم غير موجود.');
+        if ($s->type === 'products') {
+            DB::table('home_sections')->where('id', $id)->update($this->validated($request, self::productStyle($s)) + ['updated_at' => now()]);
+        } elseif ($s->type === 'deals') {
+            DB::table('home_sections')->where('id', $id)->update($this->dealsValidated($request) + ['updated_at' => now()]);
+        } else {
+            // البنر والعلامات: العنوان فقط. بطاقات الأقسام: العنوان + البطاقات
+            $rules = ['title' => ['nullable', 'string', 'max:120']];
+            if ($s->type === 'categories') {
+                $rules += [
+                    'cards' => ['present', 'array', 'max:8'],
+                    'cards.*.title' => ['required', 'string', 'max:60'],
+                    'cards.*.category_ids' => ['required', 'array', 'min:1', 'max:4'],
+                    'cards.*.category_ids.*' => ['integer', 'exists:categories,id'],
+                    'style' => ['nullable', Rule::in(self::CARD_STYLES)],
+                ];
+            }
+            $d = $request->validate($rules, [
+                'cards.max' => 'الحد الأقصى 8 بطاقات.',
+                'cards.*.title.required' => 'اكتب عنوان البطاقة.',
+                'cards.*.title.max' => 'عنوان البطاقة طويل جداً (60 حرفاً).',
+                'cards.*.category_ids.required' => 'اختر قسماً واحداً على الأقل في كل بطاقة.',
+                'cards.*.category_ids.min' => 'اختر قسماً واحداً على الأقل في كل بطاقة.',
+                'cards.*.category_ids.max' => 'كل بطاقة تعرض 4 أقسام كحد أقصى.',
+                'cards.*.category_ids.*.exists' => 'قسم مختار غير موجود.',
+                'style.in' => 'شكل البطاقات غير معروف.',
+            ]);
+            $changes = ['title' => ($d['title'] ?? null) ?: $s->title, 'updated_at' => now()];
+            if ($s->type === 'categories') {
+                $changes['config'] = json_encode(['cards' => array_map(fn ($c) => [
+                    'title' => trim($c['title']),
+                    'category_ids' => array_values(array_unique(array_map('intval', $c['category_ids']))),
+                ], $d['cards']), 'style' => $d['style'] ?? self::cardStyle($s)], JSON_UNESCAPED_UNICODE);
+            }
+            DB::table('home_sections')->where('id', $id)->update($changes);
+        }
+        $this->touch($request, 'home.update', $id);
+
+        return response()->json(['section' => $this->find($id), 'message' => 'تم حفظ القسم.']);
+    }
+
+    /** PATCH /api/admin/home-sections/{id}/active */
+    public function toggle(Request $request, int $id): JsonResponse
+    {
+        DB::table('home_sections')->find($id) ?? abort(404, 'القسم غير موجود.');
+        $on = $request->validate(['is_active' => ['required', 'boolean']])['is_active'];
+        DB::table('home_sections')->where('id', $id)->update(['is_active' => $on, 'updated_at' => now()]);
+        $this->touch($request, 'home.toggle', $id);
+
+        return response()->json(['section' => $this->find($id), 'message' => $on ? 'القسم ظاهر في الصفحة الرئيسية.' : 'تم إخفاء القسم من الصفحة الرئيسية.']);
+    }
+
+    /** POST /api/admin/home-sections/{id}/move */
+    public function move(Request $request, int $id): JsonResponse
+    {
+        DB::table('home_sections')->find($id) ?? abort(404, 'القسم غير موجود.');
+        $dir = $request->validate(['dir' => ['required', 'in:up,down,top,bottom']])['dir'];
+        DB::transaction(function () use ($id, $dir) {
+            $ids = DB::table('home_sections')->orderBy('sort_order')->orderBy('id')->lockForUpdate()->pluck('id')->all();
+            $i = array_search($id, $ids);
+            array_splice($ids, $i, 1);
+            $j = match ($dir) { 'up' => max(0, $i - 1), 'down' => min(count($ids), $i + 1), 'top' => 0, 'bottom' => count($ids) };
+            array_splice($ids, $j, 0, [$id]);
+            foreach ($ids as $order => $sid) {
+                DB::table('home_sections')->where('id', $sid)->update(['sort_order' => $order]);
+            }
+        });
+        Cache::forget(self::CACHE_KEY);
+
+        return $this->index();
+    }
+
+    /** POST /api/admin/home-sections/reorder — الترتيب الجديد كاملاً (بعد السحب بالماوس) */
+    public function reorder(Request $request): JsonResponse
+    {
+        $ids = $request->validate(['ids' => ['required', 'array', 'min:1', 'max:200'], 'ids.*' => ['integer']])['ids'];
+        DB::transaction(function () use ($ids) {
+            $all = DB::table('home_sections')->lockForUpdate()->orderBy('sort_order')->orderBy('id')->pluck('id')->all();
+            // أي قسم غير موجود في القائمة المرسلة يبقى في آخر الصفحة بترتيبه الحالي
+            $order = array_values(array_unique(array_merge(array_values(array_intersect($ids, $all)), $all)));
+            foreach ($order as $i => $id) {
+                DB::table('home_sections')->where('id', $id)->update(['sort_order' => $i]);
+            }
+        });
+        $this->touch($request, 'home.reorder', (int) $ids[0]);
+
+        return $this->index();
+    }
+
+    /** DELETE /api/admin/home-sections/{id} — أقسام المنتجات فقط */
+    public function destroy(Request $request, int $id): JsonResponse
+    {
+        $s = DB::table('home_sections')->find($id) ?? abort(404, 'القسم غير موجود.');
+        if (! $this->deletable($s)) {
+            abort(422, 'هذا القسم أساسي في الصفحة ولا يمكن حذفه. تستطيع إخفاءه.');
+        }
+        DB::table('home_sections')->where('id', $id)->delete();
+        $this->touch($request, 'home.delete', $id);
+
+        return response()->json(['message' => 'تم حذف القسم من الصفحة الرئيسية.']);
+    }
+
+    /** ربط قسم المتجر بالصفحة الرئيسية من نموذج القسم: none | carousel | grid */
+    public static function syncCategory(int $categoryId, string $layout, string $name): void
+    {
+        $existing = self::singleCategoryBlock($categoryId);
+        if ($layout === 'none') {
+            if ($existing) {
+                DB::table('home_sections')->where('id', $existing->id)->delete();
+            }
+        } elseif ($existing) {
+            DB::table('home_sections')->where('id', $existing->id)->update(['layout' => $layout, 'is_active' => true, 'updated_at' => now()]);
+        } else {
+            // في آخر الصفحة، وقبل العلامات التجارية إذا كانت هي آخر قسم
+            $last = DB::table('home_sections')->orderByDesc('sort_order')->orderByDesc('id')->first();
+            $order = $last ? $last->sort_order + 1 : 0;
+            if ($last && $last->type === 'brands') {
+                $order = $last->sort_order;
+                DB::table('home_sections')->where('id', $last->id)->increment('sort_order');
+            }
+            DB::table('home_sections')->insert([
+                'type' => 'products', 'title' => $name, 'source' => 'category', 'category_id' => $categoryId, 'category_ids' => json_encode([$categoryId]),
+                'layout' => $layout, 'item_limit' => $layout === 'grid' ? 8 : 12, 'show_link' => true, 'is_active' => true,
+                'sort_order' => $order,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        Cache::forget(self::CACHE_KEY);
+    }
+
+    /** البلوك الخاص بقسم واحد (البلوكات التي تجمع أكثر من قسم لا يغيّرها نموذج القسم) */
+    public static function singleCategoryBlock(int $categoryId): ?object
+    {
+        return DB::table('home_sections')->where('type', 'products')->where('source', 'category')->where('category_id', $categoryId)
+            ->get()->first(fn ($b) => self::catIds($b) === [$categoryId]);
+    }
+
+    /** طريقة عرض كل قسم في الصفحة الرئيسية: [category_id => carousel|grid] */
+    public static function categoryLayouts(): array
+    {
+        $out = [];
+        foreach (DB::table('home_sections')->where('type', 'products')->where('source', 'category')->get() as $b) {
+            $ids = self::catIds($b);
+            if (count($ids) === 1) {
+                $out[$ids[0]] = $b->layout;
+            }
+        }
+
+        return $out;
+    }
+
+    // ===== أدوات داخلية =====
+
+    private function validated(Request $request, string $style = 'classic'): array
+    {
+        $request->merge(['category_ids' => array_values(array_filter((array) $request->input('category_ids', [])))]);
+        $d = $request->validate([
+            'title' => ['nullable', 'string', 'max:120'],
+            'source' => ['required', Rule::in(array_keys(self::SOURCES))],
+            'category_ids' => ['nullable', 'required_if:source,category', 'array', 'max:30'],
+            'category_ids.*' => ['integer', 'exists:categories,id'],
+            'layout' => ['required', 'in:carousel,grid'],
+            'item_limit' => ['required', 'integer', 'min:2', 'max:24'],
+            'show_link' => ['nullable', 'boolean'],
+            'style' => ['nullable', Rule::in(self::PRODUCT_STYLES)],
+        ], [
+            'style.in' => 'شكل بطاقات المنتجات غير معروف.',
+            'source.required' => 'اختر مصدر المنتجات.',
+            'category_ids.required_if' => 'اختر قسماً واحداً على الأقل.',
+            'category_ids.max' => 'الحد الأقصى 30 قسماً في البلوك.',
+            'category_ids.*.exists' => 'قسم مختار غير موجود.',
+            'layout.required' => 'اختر طريقة العرض.',
+            'item_limit.min' => 'أقل عدد منتجين.',
+            'item_limit.max' => 'أكثر عدد 24 منتجاً.',
+            'title.max' => 'العنوان طويل جداً.',
+        ]);
+        $ids = array_values(array_unique(array_map('intval', $d['category_ids'] ?? [])));
+        if ($d['source'] === 'category' && empty($d['title'])) {
+            // بدون عنوان: أسماء الأقسام، مثل «سماعات وشواحن»
+            $names = DB::table('categories')->whereIn('id', $ids)->pluck('name_ar', 'id');
+            $list = array_values(array_filter(array_map(fn ($id) => $names[$id] ?? null, $ids)));
+            $d['title'] = count($list) > 2 ? implode('، ', array_slice($list, 0, -1)).' و'.end($list) : implode(' و', $list);
+        }
+        if (empty($d['title'])) {
+            $d['title'] = self::SOURCES[$d['source']];
+        }
+        $d['category_ids'] = $d['source'] === 'category' ? json_encode($ids) : null;
+        // البلوك المرتبط بنموذج القسم يبقى مرتبطاً بقسمه الأول
+        $d['category_id'] = $d['source'] === 'category' ? ($ids[0] ?? null) : null;
+        $d['show_link'] = (bool) ($d['show_link'] ?? true);
+        // شكل البطاقات: بدون style يبقى الشكل السابق (أو الكلاسيكي للقسم الجديد)
+        $d['config'] = json_encode(['style' => $d['style'] ?? $style]);
+        unset($d['style']);
+
+        return $d;
+    }
+
+    /** بوكس العروض: العنوان، لون الخلفية، عدد المنتجات، زر «اكتشف كل العروض» */
+    private function dealsValidated(Request $request): array
+    {
+        $d = $request->validate([
+            'title' => ['nullable', 'string', 'max:120'],
+            'bg' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'item_limit' => ['nullable', 'integer', 'min:2', 'max:24'],
+            'show_link' => ['nullable', 'boolean'],
+        ], [
+            'bg.regex' => 'اختر لوناً صحيحاً.',
+            'item_limit.min' => 'أقل عدد منتجين.',
+            'item_limit.max' => 'أكثر عدد 24 منتجاً.',
+            'title.max' => 'العنوان طويل جداً.',
+        ]);
+
+        return [
+            'title' => trim((string) ($d['title'] ?? '')) ?: 'أفضل العروض',
+            'item_limit' => (int) ($d['item_limit'] ?? 12),
+            'show_link' => (bool) ($d['show_link'] ?? true),
+            'config' => json_encode(['bg' => strtolower($d['bg'] ?? self::DEALS_BG)]),
+        ];
+    }
+
+    /** أقسام المنتجات وبلوكات البطاقات الإضافية تُحذف؛ البنر والعلامات وأول بلوك بطاقات أساسية (تُخفى فقط) */
+    private function deletable(object $s): bool
+    {
+        if ($s->type === 'products' || $s->type === 'deals') {
+            return true;
+        }
+        if ($s->type === 'categories') {
+            return (int) $s->id !== (int) DB::table('home_sections')->where('type', 'categories')->min('id');
+        }
+
+        return false;
+    }
+
+    private function find(int $id): array
+    {
+        return $this->present(DB::table('home_sections')->find($id));
+    }
+
+    private function present(object $s): array
+    {
+        $count = $s->type === 'products' || $s->type === 'deals' ? count(self::products($s)) : null;
+        $ids = self::catIds($s);
+        $names = $ids ? DB::table('categories')->whereIn('id', $ids)->pluck('name_ar', 'id') : collect();
+
+        return [
+            'id' => $s->id, 'type' => $s->type, 'title' => $s->title, 'source' => $s->source,
+            'category_ids' => $ids,
+            'category_names' => array_values(array_filter(array_map(fn ($id) => $names[$id] ?? null, $ids))),
+            'layout' => $s->layout, 'item_limit' => (int) $s->item_limit, 'show_link' => (bool) $s->show_link,
+            'is_active' => (bool) $s->is_active, 'products' => $count,
+            'cards' => $s->type === 'categories' ? (json_decode($s->config ?? 'null', true)['cards'] ?? null) : null,
+            'style' => match ($s->type) { 'categories' => self::cardStyle($s), 'products' => self::productStyle($s), default => null },
+            'deletable' => $this->deletable($s),
+            'bg' => $s->type === 'deals' ? self::dealsBg($s) : null,
+        ];
+    }
+
+    private function touch(Request $request, string $action, int $id): void
+    {
+        Cache::forget(self::CACHE_KEY);
+        DB::table('audit_log')->insert([
+            'admin_id' => $request->user('admin')->id, 'action' => $action, 'entity' => 'home_section', 'entity_id' => $id,
+            'details' => null, 'ip' => $request->ip(), 'created_at' => now(),
+        ]);
+    }
+}

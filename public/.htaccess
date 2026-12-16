@@ -1,0 +1,25 @@
+# توجيه كل الطلبات التي ليست ملفات موجودة إلى Laravel
+# (يعمل على OpenLiteSpeed و Apache)
+RewriteEngine On
+
+# تمرير رأس Authorization إلى PHP (تطبيق الآيفون يستخدم توكن Bearer)
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+# منع فتح الملفات المخفية مثل .env
+RewriteRule (^|/)\.(?!well-known) - [F]
+
+# حذف الشرطة في آخر الرابط
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_URI} (.+)/$
+RewriteRule ^ %1 [L,R=301]
+
+# الروابط القديمة بـ .html تتحول للرابط المختصر (/cart.html ← /cart) مع بقاء ?... و #...
+RewriteRule ^(account|brands|cart|checkout|dashboard|order|search)\.html$ /$1 [R=301,L]
+RewriteRule ^index\.html$ / [R=301,L]
+
+# أي رابط ليس ملفاً أو مجلداً موجوداً يذهب إلى index.php
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [L]
+
