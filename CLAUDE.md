@@ -254,3 +254,4 @@
 - ✅ نافذة القسم (#catDlg، dashboard-categories.js): الاسم الإنجليزي، رابط القسم (#catSlug، يُنشأ تلقائياً)، «داخل قسم» (#catParent)، «العرض في الصفحة الرئيسية» (home_layout) و«ظاهر في المتجر» (#catActive) مخفية بـ ui-off — القيم تُرسل كما حُمّلت (الجديد: رئيسي، ظاهر، none).
 - ✅ low_stock_threshold الافتراضي للمنتج الجديد = 0 (peLow، productForm في core.js، Admin و Systempos ProductController).
 - ✅ مع siteOff: AppPush::runDue (المجدولة + تذكير السلة + نزول الأسعار) و StockAlerts::later لا يعملان. DatabaseSeeder::SEED_DEMO=false (لا منتجات/علامة تجريبية في التثبيت الجديد؛ الأقسام والدول باقية). Reports::onlineOrders لم يتغير (الطلبات اليدوية من اللوحة تدخل الأرباح).
+- ✅ رئيسية اللوحة: بطاقة «المبيعات حسب الدولة» (#cty) مخفية بـ ui-off، و .g2.g2-one عمود واحد للرسم.

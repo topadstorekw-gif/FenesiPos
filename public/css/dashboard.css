@@ -2215,3 +2215,4 @@ a.tr-who:hover, a.tr-ip:hover { text-decoration: underline; }
 /* محرر المنتج المختصر: عمود واحد بالوسط بدل الشريط الجانبي الطويل (الآيباد والكمبيوتر) */
 #pedit { width: 100%; max-width: 860px; margin-inline: auto; }
 #pedit .pe-grid { grid-template-columns: minmax(0, 1fr); }
+.g2.g2-one { grid-template-columns: minmax(0, 1fr); }
