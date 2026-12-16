@@ -2864,12 +2864,12 @@
                 <input class="fi" id="catNameAr" name="name_ar" maxlength="80" required placeholder="مثال: سماعات جيمنج">
                 <small class="ferr"></small>
               </div>
-              <div class="fld">
+              <div class="fld ui-off">
                 <label for="catNameEn">الاسم بالإنجليزي <span class="opt">(اختياري)</span></label>
                 <input class="fi ltr" id="catNameEn" name="name_en" maxlength="80" placeholder="Gaming Headsets">
                 <small class="ferr"></small>
               </div>
-              <div class="fld span2">
+              <div class="fld span2 ui-off">
                 <label for="catParent">داخل قسم</label>
                 <select class="fi" id="catParent" name="parent_id"></select>
                 <small class="hint">اختر «قسم رئيسي» ليظهر مباشرة في نافذة الأقسام، أو اختر قسماً ليصبح فرعياً منه.</small>
@@ -2891,7 +2891,7 @@
               <div class="fld"><label for="catMetaT">العنوان في جوجل <span class="seo-n" data-for="catMetaT"></span></label><input class="fi" id="catMetaT" name="meta_title" maxlength="70" placeholder="يُستخدم الاسم إذا تركته فارغاً"><small class="ferr" data-err="meta_title"></small></div>
               <div class="fld"><label for="catMetaD">الوصف في جوجل <span class="seo-n" data-for="catMetaD"></span></label><textarea class="fi" id="catMetaD" name="meta_description" rows="2" maxlength="170" placeholder="جملة أو جملتان تشجع على الضغط (يُكتب تلقائياً إذا تركته فارغاً)"></textarea><small class="ferr" data-err="meta_description"></small></div>
             </details>
-            <fieldset class="fld layout-pick layout-pick-3">
+            <fieldset class="fld layout-pick layout-pick-3 ui-off">
               <legend>العرض في الصفحة الرئيسية</legend>
               <label class="lp"><input type="radio" name="home_layout" value="none" checked>
                 <span class="lp-card"><span class="lp-art lp-none"></span><b>لا يظهر</b><small>في نافذة الأقسام فقط</small></span></label>
@@ -2900,7 +2900,7 @@
               <label class="lp"><input type="radio" name="home_layout" value="grid">
                 <span class="lp-card"><span class="lp-art lp-grid"><i></i><i></i><i></i><i></i></span><b>ثابت</b><small>منتجين في كل صف على الجوال</small></span></label>
             </fieldset>
-            <div class="sw-row">
+            <div class="sw-row ui-off">
               <div><b id="catActiveLbl">ظاهر في المتجر</b><p>عند الإخفاء تختفي معه كل أقسامه الفرعية.</p></div>
               <button type="button" class="tg on" role="switch" aria-checked="true" aria-labelledby="catActiveLbl" id="catActive"></button>
             </div>
