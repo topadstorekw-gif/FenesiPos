@@ -23,8 +23,11 @@ Route::middleware(['mobile.auth', 'throttle:240,1,mobile'])->group(function () {
     Route::get('sessions', [AuthController::class, 'sessions']);
     Route::delete('sessions/{id}', [AuthController::class, 'revoke'])->whereNumber('id');
 
-    Route::get('dashboard', [AppController::class, 'dashboard']);
-    Route::get('sync', [AppController::class, 'sync']);
+    // الرئيسية والمزامنة فيها أرقام المبيعات والطلبات: ممنوعة على حساب الكاشير (CashierScope)
+    Route::middleware(\App\Http\Middleware\CashierScope::class)->group(function () {
+        Route::get('dashboard', [AppController::class, 'dashboard']);
+        Route::get('sync', [AppController::class, 'sync']);
+    });
     Route::post('device', [AppController::class, 'device'])->middleware('throttle:30,1,mobdev');
     Route::post('push/test', [AppController::class, 'testPush'])->middleware('throttle:10,1,mobpush');
 

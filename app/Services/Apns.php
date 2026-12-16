@@ -123,7 +123,7 @@ class Apns
             $rows = DB::table('admin_app_sessions as s')->join('admins as a', 'a.id', '=', 's.admin_id')
                 ->whereNotNull('s.apns_token')->where('s.expires_at', '>', now())->where('a.is_active', true)
                 ->when($exceptAdmin, fn ($q) => $q->where('s.admin_id', '!=', $exceptAdmin))
-                ->when($roles, fn ($q) => $q->whereIn('a.role', $roles))
+                ->when($roles, fn ($q) => $q->whereIn('a.role', $roles), fn ($q) => $q->where('a.role', '!=', 'cashier'))   // حساب الكاشير لا تصله إشعارات الطلبات والمبيعات
                 ->get(['s.id', 's.apns_token', 's.apns_env', 's.push_prefs']);
             $targets = $rows->filter(fn ($r) => MobileSessions::prefs($r)[$event] ?? true);
 

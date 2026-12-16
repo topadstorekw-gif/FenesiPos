@@ -77,8 +77,9 @@ class AuthController extends Controller
             return $this->error('البيانات غير صحيحة. المحاولات المتبقية: '.$left, 401);
         }
         \App\Services\LoginThrottle::clear($throttle);
-        if ($admin->role === 'cashier') {
-            return $this->error('حساب الكاشير يدخل نقطة البيع من المتصفح فقط.', 403);
+        // حساب الكاشير: يدخل التطبيق لنقطة البيع فقط (CashierScope + PosCashier) — لازم يكون مربوطاً بكاشير مفعّل
+        if ($admin->role === 'cashier' && ! self::cashierUser($admin)) {
+            return $this->error('حسابك غير مربوط بكاشير مفعّل. راجع المالك.', 403, 'cashier_unlinked');
         }
         $admin->forceFill(['failed_attempts' => 0, 'locked_until' => null])->save();
 
@@ -148,7 +149,7 @@ class AuthController extends Controller
         $admin = $request->user('admin');
         $row = $request->attributes->get('mobile_session');
 
-        return response()->json(['admin' => $admin->toPublic(), 'permissions' => self::permissions($admin->role), 'session_id' => $row->id, 'locks' => \App\Services\DevLocks::locked(),
+        return response()->json(['admin' => $admin->toPublic(), 'permissions' => self::permissions($admin->role), 'pos' => self::pos($admin), 'session_id' => $row->id, 'locks' => \App\Services\DevLocks::locked(),
             'push' => ['prefs' => MobileSessions::prefs($row), 'registered' => (bool) $row->apns_token, 'server_ready' => app(\App\Services\Apns::class)->ready()]]);
     }
 
@@ -183,6 +184,13 @@ class AuthController extends Controller
     /** ما يستطيع المدير فعله في التطبيق (نفس صلاحيات لوحة الويب) */
     public static function permissions(string $role): array
     {
+        // حساب الكاشير: لا شيء خارج نقطة البيع (الخادم يمنعه أيضاً بـ CashierScope)
+        if ($role === 'cashier') {
+            return ['role' => 'cashier', 'pos_only' => true] + array_fill_keys(['orders_view', 'orders_status', 'orders_edit', 'orders_delete', 'products_view',
+                'products_edit', 'stock_edit', 'customers_view', 'customers_edit', 'reviews_view', 'reviews_manage', 'settings_view', 'settings_edit',
+                'payments_edit', 'store_status_edit', 'notifications_manage', 'app_push_send', 'activity_view', 'security_manage', 'backups',
+                'apns_manage', 'system_migrate'], false);
+        }
         $manage = in_array($role, ['owner', 'manager'], true);
 
         return [
@@ -198,8 +206,45 @@ class AuthController extends Controller
         ];
     }
 
+    /** كاشير نقطة البيع المربوط بحساب الكاشير (pos_users.admin_id) */
+    public static function cashierUser(Admin $admin): ?object
+    {
+        return DB::table('pos_users')->where('admin_id', $admin->id)->where('is_active', true)->first(['id', 'name', 'role']);
+    }
+
+    /**
+     * صلاحيات نقطة البيع لحساب الكاشير (نفس قواعد PosCashier و Systempos\Base): الصفحات المسموحة وما يقدر يسويه.
+     * null للمالك/المدير/الموظف (صلاحياتهم في permissions).
+     */
+    public static function pos(Admin $admin): ?array
+    {
+        if ($admin->role !== 'cashier') {
+            return null;
+        }
+        $u = self::cashierUser($admin);
+        $cashier = ! $u || $u->role === 'cashier';
+        $sup = $u && in_array($u->role, ['supervisor', 'manager'], true);
+
+        return [
+            'user' => $u ? ['id' => $u->id, 'name' => $u->name, 'role' => $u->role, 'role_label' => \App\Http\Controllers\Systempos\CashierController::ROLES[$u->role] ?? $u->role] : null,
+            // الكاشير: البيع والفواتير والعملاء والبحث فقط (PosCashier::CASHIER)؛ المشرف/المدير بالـ PIN: كل صفحات نقطة البيع
+            'pages' => $cashier ? ['sell', 'sales', 'customers', 'search'] : ['sell', 'sales', 'customers', 'search', 'expenses', 'used', 'purchases', 'suppliers', 'serials', 'stock', 'settings', 'cashiers', 'reports'],
+            'can' => [
+                'see_cost' => false,          // حساب الكاشير لا يرى التكلفة ولا الأرباح (Base::seesCost)
+                'void' => $sup,               // إلغاء الفاتورة: مشرف/مدير (SaleController::void)
+                'override' => $sup,           // الخصم الكبير والبيع بأقل من التكلفة
+                'returns' => true,            // المرتجع مسموح لكل كاشير (SaleController::returnItems)
+                'collect' => true,            // تحصيل الآجل
+                'delete' => false,            // الحذف النهائي للمالك فقط
+            ],
+        ];
+    }
+
     private function needsCode(Request $request, Admin $admin): bool
     {
+        if ($admin->role === 'cashier') {
+            return false;   // حساب الكاشير بدون بريد حقيقي ولا رمز (مثل لوحة الويب)
+        }
         if (! \App\Services\AdminDevices::otpOn() || ! $admin->email || ! $this->mailer->configured()) {
             return false;
         }
@@ -221,7 +266,7 @@ class AuthController extends Controller
         $session = MobileSessions::issue($admin, $request);
         $admin->forceFill(['last_login_at' => now()])->save();
         $out = ['two_factor' => false, 'token' => $session['token'], 'expires_at' => $session['expires_at'],
-            'admin' => $admin->toPublic(), 'permissions' => self::permissions($admin->role)];
+            'admin' => $admin->toPublic(), 'permissions' => self::permissions($admin->role), 'pos' => self::pos($admin)];
         if ($verified) {
             // جهاز موثوق: لا نطلب الرمز مرة ثانية (يظهر في «الأجهزة الموثوقة» في لوحة الويب ويمكن حذفه منها)
             $trust = Str::random(64);

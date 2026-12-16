@@ -63,9 +63,9 @@ class CashierAccountTest extends TestCase
         $this->getJson(self::API.'/cashiers')->assertForbidden();
         $this->postJson(self::API.'/products', ['name_ar' => 'x', 'price' => 1, 'stock_qty' => 1])->assertForbidden();
 
-        // تطبيق الإدارة: لا دخول
+        // تطبيق الإدارة: يدخل لنقطة البيع فقط (التفاصيل في MobileCashierTest)
         $this->postJson('/api/mobile/auth/login', ['login' => 'ahmad', 'password' => 'pass-1234', 'device_id' => 'd', 'device_name' => 'iPhone', 'app_version' => '1.0.0'])
-            ->assertForbidden();
+            ->assertOk()->assertJsonPath('permissions.pos_only', true);
 
         // المالك يوقف حساب الدخول ← ما يقدر يدخل
         Auth::guard('admin')->logout();
