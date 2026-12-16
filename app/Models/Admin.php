@@ -21,7 +21,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
  */
 class Admin extends Authenticatable
 {
-    public const ROLES = ['owner' => 'المالك', 'manager' => 'مدير', 'staff' => 'موظف'];
+    public const ROLES = ['owner' => 'المالك', 'manager' => 'مدير', 'staff' => 'موظف', 'cashier' => 'كاشير'];
 
     protected $fillable = ['name', 'email', 'username', 'phone', 'password', 'role', 'two_factor', 'is_active'];
 

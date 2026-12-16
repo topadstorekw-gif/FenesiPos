@@ -111,7 +111,7 @@
   };
   $('clList').addEventListener('click', copy);
   $('clDeploy').addEventListener('click', copy);
-  setTimeout(() => { if (typeof Api !== 'undefined') Api.get('admin/updater/check').then(c => { if (c.available) document.querySelector('.nav[data-v="changelog"]')?.classList.add('has-upd'); }).catch(() => {}); }, 4000);
+  setTimeout(() => { if (typeof Api !== 'undefined' && window.AdminMe?.role === 'owner') Api.get('admin/updater/check').then(c => { if (c.available) document.querySelector('.nav[data-v="changelog"]')?.classList.add('has-upd'); }).catch(() => {}); }, 4000);
   document.addEventListener('dash:view', e => { if (e.detail === 'changelog' && !entries) load(); });
   if (location.hash.startsWith('#changelog')) load();
 })();

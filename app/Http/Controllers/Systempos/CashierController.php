@@ -19,12 +19,16 @@ class CashierController extends Base
     /** GET systempos/cashiers */
     public function index(): JsonResponse
     {
-        $rows = DB::table('pos_users as u')->leftJoin('admins as a', 'a.id', '=', 'u.admin_id')->orderBy('u.name')->get(['u.*', 'a.name as admin'])
+        $rows = DB::table('pos_users as u')->leftJoin('admins as a', 'a.id', '=', 'u.admin_id')->orderBy('u.name')
+            ->get(['u.*', 'a.name as admin', 'a.role as admin_role', 'a.username as login_username', 'a.is_active as login_active', 'a.last_login_at as login_last'])
             ->map(fn ($u) => ['id' => $u->id, 'name' => $u->name, 'role' => $u->role, 'role_label' => self::ROLES[$u->role] ?? $u->role,
-                'is_active' => (bool) $u->is_active, 'admin_id' => $u->admin_id, 'admin' => $u->admin, 'last_login_at' => $u->last_login_at]);
+                'is_active' => (bool) $u->is_active, 'admin_id' => $u->admin_id, 'admin' => $u->admin_role === 'cashier' ? null : $u->admin, 'last_login_at' => $u->last_login_at,
+                // حساب الدخول الخاص بالكاشير (اسم مستخدم وكلمة مرور)
+                'login' => $u->admin_role === 'cashier' ? ['username' => $u->login_username, 'enabled' => (bool) $u->login_active, 'last_login_at' => $u->login_last] : null]);
 
         return response()->json(['cashiers' => $rows, 'roles' => self::ROLES, 'pin' => PosConfig::get()['pin'],
-            'admins' => DB::table('admins')->where('is_active', true)->orderBy('name')->get(['id', 'name', 'role'])]);
+            'admins' => DB::table('admins')->where('is_active', true)->where('role', '!=', 'cashier')->orderBy('name')->get(['id', 'name', 'role']),
+            'login_url' => url('/'.\App\Services\AdminGate::path())]);
     }
 
     /** POST systempos/cashiers {id?, name, pin?, role, is_active, admin_id?} */
@@ -33,11 +37,15 @@ class CashierController extends Base
         $d = $request->validate([
             'id' => ['nullable', 'integer', 'exists:pos_users,id'],
             'name' => ['required', 'string', 'max:100'],
-            'pin' => [$request->filled('id') ? 'nullable' : 'required', 'regex:/^\d{4,6}$/'],
+            'pin' => [$request->filled('id') || $request->boolean('login_enabled') ? 'nullable' : 'required', 'regex:/^\d{4,6}$/'],
             'role' => ['required', 'in:'.implode(',', array_keys(self::ROLES))],
             'is_active' => ['nullable', 'boolean'],
             'admin_id' => ['nullable', 'integer', 'exists:admins,id'],
-        ], ['name.*' => 'اكتب اسم الكاشير.', 'pin.*' => 'الرمز من 4 إلى 6 أرقام.', 'role.*' => 'اختر الدور.']);
+            'login_enabled' => ['nullable', 'boolean'],
+            'login_username' => ['nullable', 'string', 'regex:/^[a-zA-Z0-9._-]{3,40}$/'],
+            'login_password' => ['nullable', 'string', 'min:8', 'max:100'],
+        ], ['name.*' => 'اكتب اسم الكاشير.', 'pin.*' => 'الرمز من 4 إلى 6 أرقام.', 'role.*' => 'اختر الدور.',
+            'login_username.*' => 'اسم المستخدم 3–40 حرفاً إنجليزياً أو أرقاماً (بدون مسافات).', 'login_password.*' => 'كلمة المرور 8 أحرف على الأقل.']);
         // المدير بالـ PIN يحتاج حساب المالك/المدير (حتى لا يرفع موظف صلاحياته)
         if ($d['role'] === 'manager' && $request->user('admin')->role !== 'owner') {
             throw ValidationException::withMessages(['role' => 'دور «مدير» يضيفه المالك فقط.']);
@@ -49,7 +57,20 @@ class CashierController extends Base
                 }
             }
         }
+        $old = ! empty($d['id']) ? DB::table('pos_users')->where('id', $d['id'])->first() : null;
+        $account = $old?->admin_id ? \App\Models\Admin::where('id', $old->admin_id)->where('role', 'cashier')->first() : null;
         $row = ['name' => $d['name'], 'role' => $d['role'], 'is_active' => (bool) ($d['is_active'] ?? true), 'admin_id' => $d['admin_id'] ?? null, 'updated_at' => now()];
+        // حساب دخول خاص للكاشير (اسم مستخدم + كلمة مرور): نقطة البيع فقط — admins.role = cashier
+        if ($request->has('login_enabled')) {
+            $row['admin_id'] = $this->saveLogin($request, $d, $account, $row['is_active']);
+        } elseif ($account) {
+            $row['admin_id'] = $account->id;   // طلب قديم بدون حقول الحساب: يبقى الربط
+            $account->forceFill(['name' => $d['name'], 'is_active' => $row['is_active'] && $account->is_active])->save();
+        }
+        if (empty($d['pin']) && ! $old) {
+            $d['pin'] = null;   // كاشير بحساب دخول فقط: رمز عشوائي لا يُعرف (لا يدخل بالـ PIN)
+            $row['pin_hash'] = Hash::make(Str::random(40));
+        }
         if (! empty($d['pin'])) {
             $row += ['pin_hash' => Hash::make($d['pin']), 'failed' => 0, 'locked_until' => null];
         }
@@ -65,6 +86,37 @@ class CashierController extends Base
         $this->audit($request, 'cashier.save', 'pos_user', $id, ['name' => $d['name'], 'role' => $d['role']]);
 
         return response()->json(['message' => 'تم حفظ الكاشير.', 'id' => $id]);
+    }
+
+    /** ينشئ/يحدّث/يوقف حساب دخول الكاشير ويرجع admin_id للربط (أو null) */
+    private function saveLogin(Request $request, array $d, ?\App\Models\Admin $account, bool $active): ?int
+    {
+        if (! in_array($request->user('admin')?->role, ['owner', 'manager'], true)) {
+            throw ValidationException::withMessages(['login_username' => 'حسابات دخول الكاشير يضيفها المالك أو المدير فقط.']);
+        }
+        if (! $request->boolean('login_enabled')) {
+            $account?->forceFill(['is_active' => false])->save();   // يبقى للسجلات، ولا يقدر يدخل
+
+            return $account?->id ?? ($d['admin_id'] ?? null);
+        }
+        $username = strtolower((string) ($d['login_username'] ?? ''));
+        if ($username === '') {
+            throw ValidationException::withMessages(['login_username' => 'اكتب اسم مستخدم للكاشير.']);
+        }
+        if (\App\Models\Admin::where('id', '!=', $account?->id ?? 0)->where(fn ($q) => $q->where('username', $username)->orWhere('email', $username))->exists()) {
+            throw ValidationException::withMessages(['login_username' => 'اسم المستخدم مستخدم. اختر اسماً آخر.']);
+        }
+        if (! $account && empty($d['login_password'])) {
+            throw ValidationException::withMessages(['login_password' => 'اكتب كلمة مرور للكاشير (8 أحرف على الأقل).']);
+        }
+        $account ??= new \App\Models\Admin(['email' => 'cashier-'.Str::lower(Str::random(12)).'@pos.invalid', 'role' => 'cashier']);
+        $account->forceFill(['name' => $d['name'], 'username' => $username, 'role' => 'cashier', 'two_factor' => false, 'is_active' => $active]);
+        if (! empty($d['login_password'])) {
+            $account->password = Hash::make($d['login_password']);   // تغيير كلمة المرور يطلّع جلساته (SessionFresh)
+        }
+        $account->save();
+
+        return $account->id;
     }
 
     /** POST systempos/pin/login {pin, device?} — دخول أو تبديل الكاشير */
@@ -146,7 +198,7 @@ class CashierController extends Base
         $has = DB::table('pos_users')->where('is_active', true)->exists();
 
         return response()->json(['required' => (bool) $cfg['required'] && $has, 'idle_minutes' => (int) $cfg['idle_minutes'],
-            'has_cashiers' => $has,
+            'has_cashiers' => $has, 'account' => (bool) $request->attributes->get('pos_account'),
             'user' => $u ? ['id' => $u->id, 'name' => $u->name, 'role' => $u->role, 'role_label' => self::ROLES[$u->role] ?? $u->role] : null]);
     }
 

@@ -18,6 +18,8 @@
   window.DevLocked = key => !(window.AdminMe && window.AdminMe.developer) && window.DevLocks.includes(key);
   function closeSide() { $('side').classList.remove('open'); $('shade').classList.remove('on'); document.documentElement.classList.remove('side-open'); }
   function view(v, el) {
+    // حساب الكاشير: نقطة البيع فقط
+    if (window.AdminMe && window.AdminMe.role === 'cashier' && v !== 'pos') { location.hash = 'pos/sell'; return; }
     // صفحات مخفية بطلب المالك (SEO)
     if (v === 'seo') { v = 'home'; el = null; }
     if (window.DevLocked(v) || (v === 'developer' && window.AdminMe && !window.AdminMe.developer)) { v = 'home'; el = document.querySelector('.nav[data-v="home"]'); }
@@ -338,7 +340,7 @@
   window.AdminLoginUrl = loginUrl;
 
   // ===== التحقق من تسجيل دخول المدير =====
-  const ROLES = { owner: 'المالك', manager: 'مدير', staff: 'موظف' };
+  const ROLES = { owner: 'المالك', manager: 'مدير', staff: 'موظف', cashier: 'كاشير' };
   Api.get('admin/auth/me')
     .then(({ admin, lock, locks }) => {
       window.AdminLockState = lock || null;   // قفل اللوحة عند عدم الاستخدام (dashboard-lock.js)
@@ -355,6 +357,12 @@
       root.classList.remove('auth-pending');
       window.AdminMe = admin;
       window.DevLocks = Array.isArray(locks) ? locks : [];
+      // حساب الكاشير: لا يرى إلا البيع وفواتير المحل وعملاء المحل (والسيرفر يمنع الباقي)
+      if (admin.role === 'cashier') {
+        root.classList.add('cashier-acct');
+        if (!/^#pos\/(sell|sales|sale|customers|customer)(\/|$)/.test(location.hash)) location.hash = 'pos/sell';
+        return;
+      }
       applyDevLocks(admin);
       try { sessionStorage.removeItem('mj-after-login'); } catch (e) { /* */ }
       checkSystem(admin);

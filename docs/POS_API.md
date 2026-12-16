@@ -160,10 +160,10 @@
 
 | الطلب | الوصف |
 |---|---|
-| `GET pin/status` | `{required, idle_minutes, has_cashiers, user}` |
+| `GET pin/status` | `{required, idle_minutes, has_cashiers, user, account}` (account = داخل بحساب الكاشير الخاص) |
 | `POST pin/login {pin, device?}` | `{token, user{id,name,role,role_label}, idle_minutes}` — 5 محاولات خاطئة = قفل مؤقت |
 | `POST pin/logout` | إنهاء الجلسة |
-| `GET cashiers` / `POST cashiers {id?, name, pin?, role cashier\|supervisor\|manager, is_active, admin_id?}` | مالك/مدير (مدير = المالك فقط) |
+| `GET cashiers` (+ `login {username, enabled}`، `login_url`) / `POST cashiers {id?, name, pin?, role cashier\|supervisor\|manager, is_active, admin_id?, login_enabled?, login_username?, login_password?}` | مالك/مدير (مدير = المالك فقط). حساب الدخول الخاص = admins.role cashier (نقطة البيع فقط) |
 | `GET activity?alerts=1&action=&pos_user_id=&from=&to=&page=` | سجل العمليات |
 
 ## البيع (المرحلة 3)

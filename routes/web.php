@@ -206,7 +206,7 @@ Route::prefix('api')->group(function () {
     // ===== لوحة التحكم (تتطلب دخول المدير) =====
     // AdminIdleLock: اللوحة المقفلة بعد عدم الاستخدام ترجع 423 حتى يُدخل رمز PIN (الويب فقط، لا تطبيق الآيفون)
     // DevLock: أقسام قفلها المطوّر (App\Services\DevLocks) ممنوعة للجميع عدا حساب المطوّر
-    Route::prefix('admin')->middleware(['auth:admin', \App\Http\Middleware\AdminIdleLock::class, \App\Http\Middleware\DevLock::class])->group(base_path('routes/admin.php'));
+    Route::prefix('admin')->middleware(['auth:admin', \App\Http\Middleware\AdminIdleLock::class, \App\Http\Middleware\DevLock::class, \App\Http\Middleware\CashierScope::class])->group(base_path('routes/admin.php'));
 
     // أي مسار API غير موجود
     // (مسارات تطبيق الآيفون /api/mobile/* في routes/mobile.php بدون جلسة أو CSRF)

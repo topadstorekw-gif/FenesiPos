@@ -410,18 +410,32 @@
     v.innerHTML = `<div class="card"><p class="small">${d.pin.required ? '✅ رمز PIN <b>إلزامي</b>: كل من يفتح نقطة البيع يدخل رمزه.' : 'رمز PIN اختياري الآن — فعّله من الإعدادات ليصبح إلزامياً.'} الخروج التلقائي بعد ${int(d.pin.idle_minutes)} دقيقة.</p>
       <p class="small muted">«كاشير» يرى البيع والفواتير والعملاء والوردية فقط ولا يرى التكلفة. «مشرف» يقدر يلغي الفواتير ويتجاوز البيع بأقل من التكلفة. «مدير» كل شيء (للمالك فقط).</p></div>
       ${d.cashiers.length ? `<div class="list">${d.cashiers.map(c => `<button class="li" data-c="${c.id}"><span class="th">${esc(c.name.charAt(0))}</span><span class="tx"><b>${esc(c.name)} ${c.is_active ? '' : '<span class="badge">موقوف</span>'}</b>
-        <small><span>${esc(c.role_label)}</span>${c.admin ? `<span>مربوط بـ ${esc(c.admin)}</span>` : ''}${c.last_login_at ? `<span>آخر دخول ${dt(c.last_login_at)}</span>` : ''}</small></span></button>`).join('')}</div>` : emptyState('لا يوجد كاشيرية. أضف كاشيراً برمز من 4–6 أرقام.', X.shield)}
+        <small><span>${esc(c.role_label)}</span>${c.login ? `<span>${c.login.enabled ? '🔑 يدخل بـ' : '🔒 الحساب موقوف:'} <b dir="ltr">${esc(c.login.username)}</b></span>` : ''}${c.admin ? `<span>مربوط بـ ${esc(c.admin)}</span>` : ''}${c.last_login_at ? `<span>آخر دخول ${dt(c.last_login_at)}</span>` : ''}</small></span></button>`).join('')}</div>` : emptyState('لا يوجد كاشيرية. أضف كاشيراً برمز من 4–6 أرقام.', X.shield)}
       <div class="row" style="margin-top:12px"><button class="btn o" data-go="activity">${X.log} سجل النشاط</button></div>`;
     $$('[data-c]', v).forEach(b => b.onclick = () => cashierForm(d.cashiers.find(c => c.id == b.dataset.c), d));
   }
   function cashierForm(c, d) {
     const s = sheet({ title: c ? 'تعديل ' + c.name : 'كاشير جديد', body: `<form class="f">${fl('الاسم', `<input name="name" required maxlength="100" value="${esc(c?.name || '')}">`)}
-      ${fl(c ? 'رمز جديد (اتركه فارغاً للإبقاء)' : 'الرمز PIN', `<input name="pin" inputmode="numeric" pattern="\\d{4,6}" maxlength="6" autocomplete="off" ${c ? '' : 'required'}>`, 'من 4 إلى 6 أرقام، لا يتكرر بين الكاشيرية')}
+      ${tgl('login_enabled', '🔑 حساب دخول خاص', 'يدخل باسم مستخدم وكلمة مرور من أي جهاز، ويشوف نقطة البيع فقط (البيع والفواتير والعملاء) بدون التكلفة.', !!c?.login?.enabled)}
+      <div class="f" data-login>
+        ${fl('اسم المستخدم', `<input name="login_username" dir="ltr" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(c?.login?.username || '')}" placeholder="مثال: ahmad">`, 'حروف إنجليزية وأرقام بدون مسافات')}
+        ${fl(c?.login ? 'كلمة مرور جديدة (اتركها فارغة للإبقاء)' : 'كلمة المرور', '<input name="login_password" type="text" dir="ltr" minlength="8" maxlength="100" autocomplete="new-password" autocapitalize="off" spellcheck="false">', '8 أحرف على الأقل')}
+        ${d.login_url ? `<p class="small muted">رابط الدخول: <b dir="ltr">${esc(d.login_url)}</b></p>` : ''}
+      </div>
+      ${fl(c ? 'رمز PIN جديد (اتركه فارغاً للإبقاء)' : 'الرمز PIN', `<input name="pin" inputmode="numeric" pattern="\\d{4,6}" maxlength="6" autocomplete="off">`, 'من 4 إلى 6 أرقام — للدخول بالرمز على جهاز المحل (اختياري مع حساب الدخول)')}
       ${fl('الصلاحية', `<select name="role">${Object.entries(d.roles).map(([k, l]) => `<option value="${k}" ${k === (c?.role || 'cashier') ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
-      ${fl('مربوط بحساب لوحة التحكم (اختياري)', `<select name="admin_id"><option value="">—</option>${d.admins.map(a => `<option value="${a.id}" ${a.id == c?.admin_id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>`)}
       ${tgl('is_active', 'مفعّل', '', c ? c.is_active : true)}</form>`, foot: '<button class="btn" data-ok>حفظ</button>' });
+    const form = $('form', s.el), lg = form.login_enabled, box = $('[data-login]', s.el);
+    const sync = () => { box.hidden = !lg.checked; };
+    lg.onchange = sync; sync();
     $('[data-ok]', s.el).onclick = e => busy(e.target, async () => {
-      try { const r = await Api.post('cashiers', { ...formData($('form', s.el)), id: c?.id }); toast(r.message, 'ok'); s.close(); go('cashiers'); } catch (er) { fieldErrors($('form', s.el), er); }
+      const body = { ...formData(form), id: c?.id };
+      body.login_enabled = lg.checked;
+      if (!lg.checked) { delete body.login_username; delete body.login_password; }
+      if (!body.login_password) delete body.login_password;
+      if (!body.pin) delete body.pin;
+      if (c?.admin_id && !c.login) body.admin_id = c.admin_id;   // ربط قديم بحساب لوحة (يبقى)
+      try { const r = await Api.post('cashiers', body); toast(r.message, 'ok'); s.close(); go('cashiers'); } catch (er) { fieldErrors(form, er); }
     });
   }
   const DK = { total: 'المبلغ', amount: 'المبلغ', reason: 'السبب', name: 'الاسم', difference: 'الفرق', expected: 'المتوقع', counted: 'المعدود', phone: 'الجوال', body: '', opening_cash: 'رصيد الفتح' };

@@ -12,7 +12,7 @@ class AdminIdleLock
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->hasSession() && AdminLock::locked($request)) {
+        if ($request->hasSession() && $request->user('admin')?->role !== 'cashier' && AdminLock::locked($request)) {
             return response()->json(['error' => ['message' => 'لوحة التحكم مقفلة. أدخل رمز PIN لفتحها.', 'code' => 'admin_locked']], 423);
         }
 

@@ -46,6 +46,15 @@ class PosCashier
                 $user = $s;
             }
         }
+        // حساب الكاشير الخاص (admins.role = cashier): هو نفسه كاشير نقطة البيع المربوط به (pos_users.admin_id) بدون رمز PIN
+        $admin = $request->user('admin');
+        if (! $user && $admin?->role === 'cashier') {
+            $user = DB::table('pos_users')->where('admin_id', $admin->id)->where('is_active', true)->first();
+            if (! $user) {
+                return response()->json(['error' => ['message' => 'حسابك غير مربوط بكاشير مفعّل. راجع المالك.', 'code' => 'cashier_unlinked']], 403);
+            }
+            $request->attributes->set('pos_account', true);
+        }
         $request->attributes->set('pos_user', $user);
         $open = in_array($path, self::OPEN, true);
         // «PIN إلزامي» بدون أي كاشير نشط = لا قفل (وإلا لا أحد يقدر يدخل نقطة البيع)

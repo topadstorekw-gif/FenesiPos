@@ -759,7 +759,7 @@
     try {
       const st = await Api.get('pin/status');
       T.pin = st;
-      if (st.user) { S.pinUser = st.user; armIdle(st.idle_minutes); }
+      if (st.user) { S.pinUser = st.user; if (!st.account) armIdle(st.idle_minutes); }   // حساب الكاشير الخاص: بدون قفل PIN
       else if (S.pinToken) { S.pinToken = null; try { localStorage.removeItem('pos-pin'); } catch (e) {} }
       if (st.required && !st.user) lock();
       if (S.pinUser?.role === 'cashier' && !P.current()) history.replaceState(null, '', '#pos/sell');

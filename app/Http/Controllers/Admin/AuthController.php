@@ -166,7 +166,7 @@ class AuthController extends Controller
     {
         $admin = $request->user('admin');
 
-        return response()->json(['admin' => $admin->toPublic(), 'lock' => AdminLock::state($request, $admin), 'locks' => \App\Services\DevLocks::locked()]);
+        return response()->json(['admin' => $admin->toPublic(), 'lock' => $admin->role === 'cashier' ? ['enabled' => false, 'seconds' => 60, 'locked' => false, 'has_pin' => false] : AdminLock::state($request, $admin), 'locks' => \App\Services\DevLocks::locked()]);
     }
 
     /** POST /api/admin/auth/ping  حركة من المدير (ضغط/كتابة/تمرير) تؤخر قفل اللوحة */
@@ -392,7 +392,7 @@ class AuthController extends Controller
     /** هل يحتاج هذا الدخول رمز تحقق؟ (جهاز غير موثوق، والبريد مضبوط حتى يصل الرمز) */
     private function needsCode(Request $request, Admin $admin): bool
     {
-        if (! AdminDevices::otpOn() || ! $admin->email) {
+        if (! AdminDevices::otpOn() || ! $admin->email || $admin->role === 'cashier') {   // حساب الكاشير بدون بريد ولا رمز
             return false;
         }
         if (! $this->mailer->configured()) {

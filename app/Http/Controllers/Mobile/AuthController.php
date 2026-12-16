@@ -77,6 +77,9 @@ class AuthController extends Controller
             return $this->error('البيانات غير صحيحة. المحاولات المتبقية: '.$left, 401);
         }
         \App\Services\LoginThrottle::clear($throttle);
+        if ($admin->role === 'cashier') {
+            return $this->error('حساب الكاشير يدخل نقطة البيع من المتصفح فقط.', 403);
+        }
         $admin->forceFill(['failed_attempts' => 0, 'locked_until' => null])->save();
 
         if ($this->needsCode($request, $admin)) {
