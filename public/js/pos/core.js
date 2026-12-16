@@ -326,13 +326,13 @@
           ${fl('القسم', `<select name="category_id"><option value="">بدون قسم</option>${cats}</select>`)}
           ${fl('تنبيه عند كمية', `<input name="low_stock_threshold" type="number" inputmode="numeric" min="0" value="${d.low_stock_threshold ?? 5}">`)}
         </div>
-        ${tgl('is_visible', 'يظهر في المتجر', 'أوقفه لمنتج يُباع في المحل فقط — يبقى محسوباً في المخزون ورأس المال.', d.is_visible)}
+        <div class="ui-off" hidden>${tgl('is_visible', 'يظهر في المتجر', 'أوقفه لمنتج يُباع في المحل فقط — يبقى محسوباً في المخزون ورأس المال.', d.is_visible)}</div>
         ${tgl('in_dashboard', 'يظهر في لوحة التحكم', 'أوقفه ليظهر في نقطة البيع فقط ولا يظهر في منتجات لوحة تحكم المتجر.', d.in_dashboard)}
         ${tgl('is_service', 'خدمة بدون مخزون', 'مثل: تركيب، صيانة، توصيل — تُباع بدون كمية.', d.is_service)}
-        <details><summary class="muted small" style="cursor:pointer;padding:6px 2px">خيارات إضافية</summary><div class="f2" style="margin-top:10px">
+        <details class="ui-off" hidden><summary class="muted small" style="cursor:pointer;padding:6px 2px">خيارات إضافية</summary><div class="f2" style="margin-top:10px">
           ${fl('الاسم بالإنجليزي', `<input name="name_en" dir="ltr" maxlength="200" value="${esc(d.name_en || '')}">`)}
           ${fl('SKU', `<input name="sku" dir="ltr" maxlength="60" value="${esc(d.sku || '')}" placeholder="يُولَّد تلقائياً">`)}
-        </div></details>
+        </div></details><!-- مخفيان بطلب المالك (يظهر في المتجر + خيارات إضافية): القيم الافتراضية تُرسل كما هي -->
       </form>`, foot: `<button class="btn o" data-x2>إلغاء</button><button class="btn" data-save>${isNew ? 'إضافة المنتج' : 'حفظ'}</button>` });
     const form = $('form', s.el);
     let mediaId = null;
