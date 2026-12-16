@@ -352,6 +352,16 @@ class SettingsController extends Controller
     /** تصاميم واجهة لوحة التحكم: classic (1) القائمة الجانبية، pos (2) أيقونات مثل أجهزة الكاشير */
     public const DASHBOARD_LAYOUTS = ['classic', 'pos'];
 
+    /** تصميم شاشة البيع: classic الحالي، d1 فاتح بصور ملوّنة، d2 داكن بالمسح السريع، d3 برتقالي بأقسام جانبية */
+    public const SELL_DESIGNS = ['classic', 'd1', 'd2', 'd3'];
+
+    public static function sellDesign(): string
+    {
+        $d = (string) (app(Settings::class)->get('dashboard')['sell'] ?? 'classic');
+
+        return in_array($d, self::SELL_DESIGNS, true) ? $d : 'classic';
+    }
+
     public static function dashboardLayout(): string
     {
         $l = (string) (app(Settings::class)->get('dashboard')['layout'] ?? 'classic');
@@ -362,16 +372,22 @@ class SettingsController extends Controller
     /** GET /api/admin/dashboard-ui */
     public function dashboardUi(): JsonResponse
     {
-        return response()->json(['layout' => self::dashboardLayout(), 'layouts' => self::DASHBOARD_LAYOUTS]);
+        return response()->json(['layout' => self::dashboardLayout(), 'layouts' => self::DASHBOARD_LAYOUTS, 'sell' => self::sellDesign(), 'sells' => self::SELL_DESIGNS]);
     }
 
-    /** PUT /api/admin/dashboard-ui {layout: classic|pos} (المالك والمدير) — لكل من يدخل اللوحة (حساب الكاشير له شاشته الخاصة) */
+    /** PUT /api/admin/dashboard-ui {layout?: classic|pos, sell?: classic|d1|d2|d3} (المالك والمدير؛ الحقل غير المرسل يبقى) */
     public function saveDashboardUi(Request $request): JsonResponse
     {
-        $d = $request->validate(['layout' => ['required', Rule::in(self::DASHBOARD_LAYOUTS)]], ['layout.in' => 'تصميم الواجهة غير معروف.']);
-        $this->settings->set('dashboard', ['layout' => $d['layout']]);
+        $d = $request->validate([
+            'layout' => ['required_without:sell', Rule::in(self::DASHBOARD_LAYOUTS)],
+            'sell' => ['required_without:layout', Rule::in(self::SELL_DESIGNS)],
+        ], ['layout.in' => 'تصميم الواجهة غير معروف.', 'sell.in' => 'تصميم شاشة البيع غير معروف.', 'layout.required_without' => 'اختر التصميم.', 'sell.required_without' => 'اختر التصميم.']);
+        $this->settings->set('dashboard', array_filter(['layout' => $d['layout'] ?? null, 'sell' => $d['sell'] ?? null]));
+        $msg = isset($d['sell'])
+            ? ($d['sell'] === 'classic' ? 'تم تفعيل شاشة البيع الحالية.' : 'تم تفعيل تصميم شاشة البيع ' . substr($d['sell'], 1) . '.')
+            : ($d['layout'] === 'pos' ? 'تم تفعيل التصميم 2: أيقونات نقطة البيع.' : 'تم تفعيل التصميم 1: القائمة الجانبية.');
 
-        return response()->json(['layout' => $d['layout'], 'message' => $d['layout'] === 'pos' ? 'تم تفعيل التصميم 2: أيقونات نقطة البيع.' : 'تم تفعيل التصميم 1: القائمة الجانبية.']);
+        return response()->json(['layout' => self::dashboardLayout(), 'sell' => self::sellDesign(), 'message' => $msg]);
     }
 
     /** GET /api/admin/appearance — الوضع الليلي للمتجر */

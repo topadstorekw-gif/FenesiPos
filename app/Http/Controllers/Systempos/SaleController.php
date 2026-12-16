@@ -33,6 +33,8 @@ class SaleController extends Base
                 'rounding' => $cfg['rounding'], 'below_cost' => $cfg['below_cost'], 'receipt' => $cfg['receipt'], 'pin' => $cfg['pin'],
                 'credit' => (bool) $cfg['sell']['credit'], 'big_touch' => (bool) $cfg['sell']['big_touch'], 'show_images' => (bool) $cfg['sell']['show_images'],
                 'returns_days' => (int) $cfg['returns']['days'],
+                // تصميم الشاشة من الإعدادات ← عام ← «تصميم شاشة البيع»
+                'design' => \App\Http\Controllers\Admin\SettingsController::sellDesign(),
                 // التوصيل مع «عند الاستلام»: رسوم على العميل (سعر التوصيل العادي في الكويت) + أجرة المندوب
                 'delivery' => \App\Services\DeliveryCost::posDefaults(),
             ],

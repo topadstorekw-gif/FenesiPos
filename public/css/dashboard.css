@@ -2298,3 +2298,20 @@ a.tr-who:hover, a.tr-ip:hover { text-decoration: underline; }
 .ui-prev-2 u:nth-of-type(2) { background: #f97316; } .ui-prev-2 u:nth-of-type(3) { background: #e11d48; }
 .ui-prev-2 u:nth-of-type(4) { background: #7c3aed; } .ui-prev-2 u:nth-of-type(5) { display: none; }
 .ui-prev-2 u:nth-of-type(6), .ui-prev-2 u:nth-of-type(7) { display: none; }
+
+/* ===== بطاقة «تصميم شاشة البيع» (#sellUiCard) ===== */
+.sd-opts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 700px) { .sd-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sd-prev { width: 100%; max-width: 190px; aspect-ratio: 16 / 10; border-radius: 10px; border: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, 1fr) 34%; grid-template-rows: repeat(2, 1fr); gap: 4px; padding: 6px; margin-bottom: 6px; background: #f3f4f6; }
+.sd-prev i { grid-column: 4; grid-row: 1 / -1; border-radius: 5px; background: #fff; border: 1px solid #e5e7eb; }
+.sd-prev u { border-radius: 4px; background: #d1d5db; }
+.sd-prev-1 u { background: linear-gradient(140deg, #e11d48, #fb7185); } .sd-prev-1 u:nth-of-type(2) { background: linear-gradient(140deg, #4f46e5, #818cf8); }
+.sd-prev-1 u:nth-of-type(3) { background: linear-gradient(140deg, #0284c7, #38bdf8); } .sd-prev-1 u:nth-of-type(4) { background: linear-gradient(140deg, #16a34a, #4ade80); }
+.sd-prev-1 u:nth-of-type(5) { background: linear-gradient(140deg, #ea580c, #fdba74); } .sd-prev-1 u:nth-of-type(6) { background: linear-gradient(140deg, #334155, #64748b); }
+.sd-prev-2 { background: #0f172a; border-color: #0f172a; grid-template-columns: 34% repeat(3, 1fr); }
+.sd-prev-2 i { grid-column: 1; background: #1e293b; border: 0; }
+.sd-prev-2 u { background: #1e293b; border-top: 3px solid #facc15; }
+.sd-prev-3 { background: #fff7ed; grid-template-columns: 14% repeat(3, 1fr) 30%; }
+.sd-prev-3::before { content: ''; grid-column: 1; grid-row: 1 / -1; border-radius: 5px; background: #1c1917; }
+.sd-prev-3 i { grid-column: 5; }
+.sd-prev-3 u { background: #fff; border: 1px solid #fed7aa; box-shadow: inset 0 -6px 0 #f97316; }

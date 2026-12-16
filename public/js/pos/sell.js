@@ -115,6 +115,7 @@
     root = v;
     v.innerHTML = `<div class="sell">
       <section class="sell-l">
+        <div class="sd-hi" hidden></div>
         <div class="sell-search"><span class="sico">${I.search}</span><input type="search" placeholder="ابحث بالاسم أو امسح الباركود… (3* = كمية 3)" autocomplete="off" enterkeyhint="search" data-q>
           <button class="ib" data-scan aria-label="مسح بالكاميرا">${I.scan}</button></div>
         <div class="sell-filters"><div class="chips sell-cats" data-cats></div><select class="sell-brand" data-brand aria-label="العلامة التجارية" hidden></select></div>
@@ -126,6 +127,7 @@
         <div class="lines" data-lines></div>
         <div class="sell-tot" data-tot></div>
         <div class="sell-acts">
+          <div class="sell-quick" hidden><button type="button" class="sq-cash" data-qm="cash">نقداً</button><button type="button" class="sq-knet" data-qm="knet">كي نت</button><button type="button" class="sq-due" data-qm="unpaid">آجل</button></div>
           <button class="btn g pay" data-pay>دفع</button>
           <div class="sell-tools">
             <button class="btn o" data-undo>${X.undo}<span>تراجع</span></button>
@@ -141,6 +143,16 @@
     const q = $('[data-q]', v), grid = $('[data-grid]', v);
     T.boot = await Api.get('sell/boot');
     if (!alive()) return;
+    // تصميم الشاشة من الإعدادات ← عام ← «تصميم شاشة البيع» (classic | d1 | d2 | d3)
+    const design = ['d1', 'd2', 'd3'].includes(T.boot.settings.design) ? T.boot.settings.design : 'classic';
+    $('.sell', v).classList.add('sd-' + design);
+    $('.sell-quick', v).hidden = !['d1', 'd2'].includes(design);
+    if (design === 'd3') {
+      const h = new Date().getHours(), who = S.pinUser?.name || window.AdminMe?.name || '';
+      const hi = $('.sd-hi', v); hi.hidden = false;
+      hi.innerHTML = `<b>${h < 12 ? 'صباح الخير' : 'مساء الخير'}${who ? '، ' + esc(String(who).split(' ')[0]) : ''} 👋</b>`;
+    }
+    $$('[data-qm]', v).forEach(b => b.onclick = () => paySheet(b.dataset.qm));
     const big = T.prefs.big ?? T.boot.settings.big_touch;
     document.documentElement.classList.toggle('big-touch', !!big);
     $('[data-heldn]', v).hidden = !T.boot.held; $('[data-heldn]', v).textContent = T.boot.held;
@@ -150,7 +162,7 @@
     // الأقسام
     const cats = T.boot.categories.filter(c => !c.parent_id);
     let cat = '';
-    $('[data-cats]', v).innerHTML = `<button class="chip on" data-c="">جميع المنتجات</button>${cats.map(c => `<button class="chip" data-c="${c.id}">${esc(c.name)}</button>`).join('')}`;
+    $('[data-cats]', v).innerHTML = `<button class="chip on" data-c=""><i>✦</i><span>جميع المنتجات</span></button>${cats.map(c => `<button class="chip" data-c="${c.id}"><i>${esc((c.name || '؟').trim().charAt(0))}</i><span>${esc(c.name)}</span></button>`).join('')}`;
     $$('[data-c]', v).forEach(c => c.onclick = () => { $$('[data-c]', v).forEach(x => x.classList.toggle('on', x === c)); cat = c.dataset.c; q.value = ''; search(); });
     // فلتر العلامة التجارية
     let brand = '';
@@ -161,12 +173,12 @@
     let products = [];
     const showImg = T.boot.settings.show_images;
     const cardHtml = p => `<button class="pcard ${!p.is_service && p.stock <= 0 ? 'out' : ''}" data-v="${p.variant_id}">
-      ${showImg ? `<span class="pimg">${img(p)}</span>` : ''}<b>${esc(p.name)}${p.variant ? ` <small>${esc(p.variant)}</small>` : ''}${p.used?.ram ? ` <small dir="ltr">${esc(p.used.ram)}</small>` : ''}</b>
-      <span class="pp"><span>${money(p.price)}</span>${p.is_service ? '<small>خدمة</small>' : `<small class="${p.stock <= 0 ? 'neg' : p.stock <= p.low_stock ? 'warn-t' : ''}">${int(p.stock)}</small>`}</span></button>`;
+      ${showImg ? `<span class="pimg" style="--h:${(Number(p.product_id) * 47) % 360}">${img(p)}</span>` : ''}<b>${esc(p.name)}${p.variant ? ` <small>${esc(p.variant)}</small>` : ''}${p.used?.ram ? ` <small dir="ltr">${esc(p.used.ram)}</small>` : ''}</b>
+      <span class="pp"><span>${money(p.price)}</span>${p.is_service ? '<small>خدمة</small>' : `<small class="${p.stock <= 0 ? 'neg' : p.stock <= p.low_stock ? 'warn-t' : ''}">${int(p.stock)}</small>`}</span><i class="padd" aria-hidden="true">+</i></button>`;
     function paint(list, empty) {
       products = list;
       grid.innerHTML = list.length ? list.map(cardHtml).join('') : emptyState(empty);
-      bindCards();
+      bindCards(); markCards();
     }
     function bindCards() {
       $$('[data-v]', grid).forEach(b => b.onclick = () => { const p = products.find(x => x.variant_id == b.dataset.v); p && addProduct(p); if (matchMedia('(min-width: 900px)').matches) q.focus({ preventScroll: true }); });
@@ -180,7 +192,7 @@
       const r = await Api.get('sell/products?' + qs({ q: term, category: cat, brand, per: 60, page }));
       if (my !== seq || !alive()) return;
       pages = r.pages;
-      if (next) { products = products.concat(r.products); grid.insertAdjacentHTML('beforeend', r.products.map(cardHtml).join('')); bindCards(); }
+      if (next) { products = products.concat(r.products); grid.insertAdjacentHTML('beforeend', r.products.map(cardHtml).join('')); bindCards(); markCards(); }
       else paint(r.products, term || cat || brand ? 'لا توجد نتائج.' : 'لا توجد منتجات بعد.');
       if (more) more.disconnect();
       if (page < pages) {
@@ -243,6 +255,13 @@
     if (matchMedia('(min-width: 900px)').matches) q.focus();
   }
   let keys = null;
+  // المنتج الموجود في الفاتورة: إطار + عدد القطع على بطاقته (التصاميم 1–3)
+  function markCards() {
+    if (!root?.isConnected) return;
+    const q = {};
+    tab().lines.forEach(l => { q[l.variant_id] = (q[l.variant_id] || 0) + l.qty; });
+    $$('.pcard[data-v]', root).forEach(c => { const n = q[c.dataset.v] || 0; c.classList.toggle('in', n > 0); if (n) c.dataset.q = int(n); else delete c.dataset.q; });
+  }
 
   function renderCart(bump) {
     if (!root?.isConnected) return;
@@ -263,7 +282,7 @@
     $('[data-lines]', root).innerHTML = t.lines.length ? t.lines.map(l => {
       const unit = l.unit != null && l.unit !== '' ? Number(l.unit) : l.price;
       const lt = r3(unit * l.qty - (Number(l.discount) || 0));
-      return `<div class="ln" data-k="${l.key}"><button class="ln-main" data-edit><span class="ln-n"><b>${esc(l.name)}</b>${l.variant ? `<small>${esc(l.variant)}</small>` : ''}${l.note ? `<small class="muted">📝 ${esc(l.note)}</small>` : ''}${l.track_serial || l.serials?.length ? `<small class="${(l.serials || []).length === l.qty ? 'muted' : 'neg'}">🔢 الأرقام التسلسلية ${int((l.serials || []).length)}/${int(l.qty)}</small>` : ''}${l.warranty_months ? `<small class="muted">🛡 ضمان ${int(l.warranty_months)} شهر</small>` : ''}</span>
+      return `<div class="ln" data-k="${l.key}"><button class="ln-main" data-edit><span class="ln-img">${img(l)}</span><span class="ln-n"><b>${esc(l.name)}</b>${l.variant ? `<small>${esc(l.variant)}</small>` : ''}${l.note ? `<small class="muted">📝 ${esc(l.note)}</small>` : ''}${l.track_serial || l.serials?.length ? `<small class="${(l.serials || []).length === l.qty ? 'muted' : 'neg'}">🔢 الأرقام التسلسلية ${int((l.serials || []).length)}/${int(l.qty)}</small>` : ''}${l.warranty_months ? `<small class="muted">🛡 ضمان ${int(l.warranty_months)} شهر</small>` : ''}</span>
         <span class="ln-p"><b>${money(lt)}</b><small>${unit !== l.price ? `<s>${money(l.price)}</s> ` : ''}${money(unit)}${l.discount > 0 ? ' − ' + money(l.discount) : ''}</small></span></button>
         <span class="stepper sm"><button data-minus aria-label="نقص">−</button><b>${int(l.qty)}</b><button data-plus aria-label="زيادة">+</button></span></div>`;
     }).join('') : `<div class="empty small">${I.cart}<div>الفاتورة فارغة — امسح باركود أو اختر منتجاً</div></div>`;
@@ -281,6 +300,7 @@
     $('[data-pay]', root).innerHTML = `دفع <b>${money(tt.total)}</b>`;
     $('[data-pay]', root).disabled = !t.lines.length;
     $('[data-bar]', root).innerHTML = `<span>${I.cart} <b>${int(tt.count)}</b></span><span>الفاتورة</span><b>${money(tt.total)} د.ك</b>`;
+    markCards();
     if (bump) { const b = $('[data-bar]', root); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
     P.display?.({ type: 'cart', lines: t.lines.map(l => { const u = l.unit != null && l.unit !== '' ? Number(l.unit) : l.price; return { name: l.name, variant: l.variant, qty: l.qty, total: r3(u * l.qty - (Number(l.discount) || 0)) }; }),
       total: tt.total, disc: tt.disc, saved: tt.saved, count: tt.count, customer: t.customer?.name || null });
@@ -459,7 +479,7 @@
   }
 
   // ===== الدفع (33، 35، 50–53، 64) =====
-  function paySheet() {
+  function paySheet(pre) {
     const t = tab();
     if (!t.lines.length) return toast('الفاتورة فارغة');
 
@@ -469,6 +489,9 @@
     // مكان الدفع (المحل / عند الاستلام) + الحالة (مدفوع / غير مدفوع) + طريقة الدفع — تبدأ كل مرة «في المحل + مدفوع»
     let where = 'shop', paid = true;
     let method = ['cash', 'knet', 'card', 'split'].includes(T.prefs.method) ? T.prefs.method : 'cash';
+    // أزرار الدفع السريع في التصميمين 1 و2: نقداً / كي نت / آجل (غير مدفوع)
+    if (pre === 'cash' || pre === 'knet') method = pre;
+    else if (pre === 'unpaid') paid = false;
     // التوصيل مع «عند الاستلام»: الرسوم على العميل تُضاف للإجمالي، وأجرة المندوب للأرباح فقط (لا تظهر للعميل)
     const dDef = T.boot.delivery || T.boot.settings.delivery || { fee: 0, cost: null };
     let dlvOn = T.prefs.dlv !== false;

@@ -962,3 +962,153 @@ html.pz-full { overflow: hidden; }
 .pz .ud-m .sn-hit { flex-wrap: wrap; }
 .pz .sn-hit.sold { background: #fdeee4; color: #b4530f; }
 .pz .sn-hit .lnk { text-decoration: underline; font-weight: 800; color: inherit; cursor: pointer; }
+
+/* ===== تصاميم شاشة البيع (الإعدادات ← عام ← «تصميم شاشة البيع»؛ sell.js يضع sd-<design> على .sell) =====
+   classic = الحالي بدون تغيير. d1 فاتح بصور ملوّنة، d2 داكن للمسح السريع، d3 برتقالي بأقسام جانبية. */
+.pz .sell-cats .chip i, .pz .pcard .padd, .pz .ln-img, .pz .sd-hi { display: none; }
+.pz .sell .sell-quick[hidden] { display: none; }
+.pz .sell-quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pz .sell-quick button { height: 52px; border-radius: 12px; color: #fff; font-weight: 800; font-size: 16px; border: 0; }
+.pz .sell-quick button:active { transform: scale(.97); }
+.pz .sell-quick .sq-cash { background: #16a34a; } .pz .sell-quick .sq-knet { background: #2563eb; } .pz .sell-quick .sq-due { background: #f59e0b; }
+.pz .sell-quick button:disabled { opacity: .5; }
+/* صورة المنتج على السطر + آخر منتج أُضيف (أول سطر) */
+.pz .sd-d1 .ln-img, .pz .sd-d3 .ln-img { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 12px; overflow: hidden; background: var(--soft); border: 1px solid var(--line); }
+.pz .sd-d1 .ln-img img, .pz .sd-d3 .ln-img img { width: 100%; height: 100%; object-fit: cover; }
+.pz .sd-d1 .ln-img .ph, .pz .sd-d3 .ln-img .ph { font-weight: 800; color: var(--mut); }
+/* المنتج في الفاتورة: إطار + عدد القطع */
+.pz .sd-d1 .pcard.in, .pz .sd-d3 .pcard.in { box-shadow: 0 0 0 2.5px var(--sd-in, #16a34a); border-color: transparent; }
+.pz .sd-d1 .pcard.in::after, .pz .sd-d3 .pcard.in::after, .pz .sd-d2 .pcard.in::after { content: attr(data-q); position: absolute; top: 14px; inset-inline-start: 14px; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 14px; background: var(--sd-in, #16a34a); color: #fff; font-weight: 800; font-size: 14px; display: grid; place-items: center; border: 2px solid #fff; z-index: 1; }
+
+/* ===== التصميم 1: فاتح بصور ملوّنة ===== */
+.pz .sd-d1 .sell-search input { height: 54px; border-radius: 14px; font-size: 16.5px; border-width: 2px; }
+.pz .sd-d1 .sell-search .ib { height: 54px; width: 58px; border-radius: 14px; background: #111827; color: #fff; border: 0; }
+.pz .sd-d1 .sell-search .sico { top: 15px; }
+.pz .sd-d1 .sell-cats .chip { height: 42px; padding: 0 18px; border-radius: 21px; font-size: 14.5px; font-weight: 700; }
+.pz .sd-d1 .sell-cats .chip.on { background: #111827; border-color: #111827; color: #fff; }
+.pz .sd-d1 .pgrid { gap: 12px; }
+.pz .sd-d1 .pcard { border-radius: 16px; padding: 10px; gap: 8px; border-color: transparent; box-shadow: 0 1px 3px rgba(15, 23, 42, .08); }
+.pz .sd-d1 .pcard .pimg { border-radius: 12px; }
+.pz .sd-d1 .pcard .pimg:has(.ph), .pz .sd-d3 .pcard .pimg:has(.ph) { background: linear-gradient(140deg, hsl(var(--h, 220) 70% 42%), hsl(var(--h, 220) 85% 68%)); }
+.pz .sd-d1 .pcard .pimg .ph, .pz .sd-d3 .pcard .pimg .ph { color: #fff; font-size: 40px; }
+.pz .sd-d1 .pcard b { font-size: 14px; }
+.pz .sd-d1 .pcard .pp span { font-size: 16.5px; }
+.pz .sd-d1 .ln { border-bottom-style: dashed; padding: 10px 0; }
+.pz .sd-d1 .ln:first-child, .pz .sd-d3 .ln:first-child { background: color-mix(in srgb, var(--sd-in, #16a34a) 9%, transparent); border-radius: 12px; padding-inline: 8px; border-bottom-color: transparent; }
+.pz .sd-d1 .sell-tot .big { font-size: 22px; }
+.pz .sd-d1 .sell-tot .big b { font-size: 30px; }
+.pz .sd-d1 .sell-acts .pay { height: 60px; border-radius: 14px; background: #111827; color: #fff; justify-content: space-between; padding: 0 22px; font-size: 19px; }
+
+/* ===== التصميم 2: داكن — المسح السريع والجدول والشريط السفلي ===== */
+.pz .sd-d2 { --fg: #e5e7eb; --mut: #94a3b8; --card: #1e293b; --soft: #111a2e; --line: #2b3a52; --sd-in: #22c55e; background: #0b1220; color: var(--fg); }
+.pz .sd-d2 .sell-l, .pz .sd-d2 .sell-r { background: #0b1220; }
+.pz .sd-d2 .sell-search input { height: 60px; border: 2px solid #facc15; background: #1e293b; color: #fff; font-size: 17px; border-radius: 14px; }
+.pz .sd-d2 .sell-search .sico { top: 18px; color: #facc15; }
+.pz .sd-d2 .sell-search .ib { height: 60px; width: 60px; background: #1e293b; color: #facc15; border-color: #2b3a52; border-radius: 14px; }
+.pz .sd-d2 .sell-cats .chip { background: #1e293b; color: #cbd5e1; border-color: #2b3a52; }
+.pz .sd-d2 .sell-cats .chip.on { background: #facc15; border-color: #facc15; color: #111827; }
+.pz .sd-d2 .sell-brand { background: #1e293b; color: #e5e7eb; border-color: #2b3a52; }
+/* المنتجات كأزرار سريعة: الاسم + السعر */
+.pz .sd-d2 .pgrid { display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; }
+.pz .sd-d2 .pcard { flex-direction: row; align-items: center; gap: 10px; min-height: 0; height: 46px; padding: 0 14px; border-radius: 12px; background: #1e293b; border-color: #2b3a52; max-width: 100%; }
+.pz .sd-d2 .pcard .pimg { display: none; }
+.pz .sd-d2 .pcard b { -webkit-line-clamp: 1; font-size: 14px; white-space: nowrap; text-overflow: ellipsis; max-width: 260px; display: block; }
+.pz .sd-d2 .pcard .pp { margin: 0; order: -1; }
+.pz .sd-d2 .pcard .pp span { color: #facc15; font-size: 14.5px; }
+.pz .sd-d2 .pcard .pp small { display: none; }
+.pz .sd-d2 .pcard.in { border-color: #22c55e; }
+.pz .sd-d2 .pcard.in::after { position: static; order: 3; border: 0; height: 22px; min-width: 22px; font-size: 12px; }
+.pz .sd-d2 .pcard.skel { width: 160px; }
+.pz .sd-d2 .itab { background: #1e293b; color: #cbd5e1; }
+.pz .sd-d2 .itab.on { background: #facc15; color: #111827; }
+.pz .sd-d2 .cust { background: #111a2e; border-color: #2b3a52; }
+.pz .sd-d2 .cust .cu-tx b { color: #e5e7eb; }
+.pz .sd-d2 .cust .cu-tx small { color: #94a3b8; }
+.pz .sd-d2 .cust .cu-av { background: #334155; }
+.pz .sd-d2 .cust .cu-go { background: #facc15; color: #111827; }
+.pz .sd-d2 .cust.has { background: #0f2a1f; border-color: #166534; }
+.pz .sd-d2 .cust.has .cu-go { background: #1e293b; color: #4ade80; border-color: #166534; }
+.pz .sd-d2 .lines { background: #111a2e; border: 1px solid #2b3a52; border-radius: 16px; padding: 0 16px; }
+.pz .sd-d2 .ln { padding: 14px 0; border-color: #2b3a52; }
+.pz .sd-d2 .ln:first-child { box-shadow: inset -4px 0 0 #22c55e; background: rgba(34, 197, 94, .07); margin-inline: -16px; padding-inline: 16px; }
+.pz .sd-d2 .ln-n b { font-size: 15px; }
+.pz .sd-d2 .ln-p b { font-size: 16px; }
+.pz .sd-d2 .stepper { background: #1e293b; border-color: #2b3a52; }
+.pz .sd-d2 .stepper button { color: #e5e7eb; }
+.pz .sd-d2 .empty { color: #94a3b8; }
+.pz .sd-d2 .sell-tot .big { border-color: #2b3a52; }
+.pz .sd-d2 .sell-tot .big b { font-size: 34px; color: #fff; }
+.pz .sd-d2 .sell-acts .pay { background: #22c55e; color: #052e16; height: 56px; border-radius: 14px; }
+.pz .sd-d2 .sell-tools .btn { background: #1e293b !important; color: #e5e7eb !important; border: 1px solid #2b3a52; }
+.pz .sd-d2 .sell-tools .badge { background: #ef4444; color: #fff; }
+.pz .sd-d2 .sell-bar { background: #22c55e; color: #052e16; }
+@media (min-width: 900px) {
+  .pz .sell.sd-d2 { display: grid; grid-template-columns: minmax(0, 1fr) 300px 380px; grid-template-rows: auto auto auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "q q q" "f f f" "g g g" "l l t" "l l c" "l l s" "o k p"; gap: 12px 16px; padding: 16px 18px 0; }
+  .pz .sell.sd-d2::after { content: ''; grid-row: 7; grid-column: 1 / -1; margin: 0 -18px; background: #020617; border-top: 1px solid #1e293b; }
+  .pz .sd-d2 .sell-l, .pz .sd-d2 .sell-r, .pz .sd-d2 .sell-acts { display: contents; }
+  .pz .sd-d2 .sell-search { grid-area: q; }
+  .pz .sd-d2 .sell-filters { grid-area: f; margin: 0; }
+  .pz .sd-d2 .pgrid { grid-area: g; max-height: 112px; overflow-y: auto; scrollbar-width: thin; }
+  .pz .sd-d2 .lines { grid-area: l; min-height: 0; }
+  .pz .sd-d2 .itabs { grid-area: t; }
+  .pz .sd-d2 .cust { grid-area: c; align-self: start; }
+  .pz .sd-d2 .sell-tools { grid-area: s; align-self: start; }
+  .pz .sd-d2 .sell-tot, .pz .sd-d2 .sell-quick, .pz .sd-d2 .sell-acts .pay { position: relative; z-index: 1; align-self: center; margin: 14px 0; }
+  .pz .sd-d2 .sell-tot { grid-area: o; }
+  .pz .sd-d2 .sell-tot .tot { grid-auto-flow: column; grid-auto-columns: max-content; align-items: end; gap: 22px; }
+  .pz .sd-d2 .sell-tot .tot > div { flex-direction: column; gap: 0; font-size: 13px; }
+  .pz .sd-d2 .sell-tot .tot > div.big { border: 0; padding: 0; margin: 0; }
+  .pz .sd-d2 .sell-quick { grid-area: k; }
+  .pz .sd-d2 .sell-acts .pay { grid-area: p; height: 56px; }
+}
+
+/* ===== التصميم 3: برتقالي — أقسام جانبية وبطاقات بزر إضافة ===== */
+.pz .sd-d3 { --sd-in: #f97316; }
+.pz .sd-d3 .sell-l { background: color-mix(in srgb, #f97316 5%, var(--card)); }
+.pz .sd-d3 .sd-hi { display: block; font-size: 22px; font-weight: 800; margin-bottom: 10px; }
+.pz .sd-d3 .sd-hi[hidden] { display: none; }
+.pz .sd-d3 .sell-search input { height: 50px; border-radius: 25px; border: 1.5px solid #fdba74; padding-inline: 46px 16px; }
+.pz .sd-d3 .sell-search input:focus { border-color: #f97316; }
+.pz .sd-d3 .sell-search .sico { color: #f97316; inset-inline-start: 16px; top: 13px; }
+.pz .sd-d3 .sell-search .ib { border-radius: 25px; border-color: #fdba74; color: #ea580c; }
+.pz .sd-d3 .sell-cats .chip { display: inline-flex; align-items: center; gap: 6px; border-color: #fed7aa; }
+.pz .sd-d3 .sell-cats .chip i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #ffedd5; color: #c2410c; font-style: normal; font-weight: 800; font-size: 12px; }
+.pz .sd-d3 .sell-cats .chip.on { background: #f97316; border-color: #f97316; color: #fff; }
+.pz .sd-d3 .sell-cats .chip.on i { background: rgba(255, 255, 255, .25); color: #fff; }
+.pz .sd-d3 .pgrid { gap: 14px; }
+.pz .sd-d3 .pcard { border-radius: 20px; padding: 10px 10px 12px; border-color: transparent; box-shadow: 0 2px 0 #fed7aa, 0 1px 4px rgba(15, 23, 42, .06); }
+.pz .sd-d3 .pcard .pimg { aspect-ratio: 16 / 11; border-radius: 14px; }
+.pz .sd-d3 .pcard b { font-size: 14px; }
+.pz .sd-d3 .pcard .pp { flex-direction: column; align-items: flex-start; gap: 2px; padding-inline-end: 52px; min-height: 44px; justify-content: flex-end; }
+.pz .sd-d3 .pcard .pp small { order: -1; }
+.pz .sd-d3 .pcard .pp span { color: #c2410c; font-size: 17px; }
+.pz .sd-d3 .pcard .padd { display: grid; place-items: center; position: absolute; inset-inline-end: 10px; bottom: 12px; width: 44px; height: 44px; border-radius: 12px; background: #f97316; color: #fff; font-style: normal; font-size: 26px; font-weight: 700; line-height: 1; }
+.pz .sd-d3 .pcard.out .padd { background: #fdba74; }
+.pz .sd-d3 .itab.on { background: #f97316; }
+.pz .sd-d3 .cust { border-color: #fdba74; background: #fff7ed; }
+.pz .sd-d3 .cust .cu-av, .pz .sd-d3 .cust .cu-go { background: #f97316; }
+.pz .sd-d3 .cust .cu-tx b { color: #7c2d12; }
+.pz .sd-d3 .sell-tot { background: #1c1917; color: #fff; border-radius: 20px; padding: 14px 18px; }
+.pz .sd-d3 .sell-tot .tot > div span { color: #d6d3d1; }
+.pz .sd-d3 .sell-tot .tot > div.big { border-color: #44403c; }
+.pz .sd-d3 .sell-tot .tot > div.big span { color: #fff; }
+.pz .sd-d3 .sell-tot .big b { font-size: 32px; }
+.pz .sd-d3 .sell-acts .pay { background: #f97316; color: #fff; height: 60px; border-radius: 18px; font-size: 19px; }
+.pz .sd-d3 .sell-tools .btn { background: #ffedd5 !important; color: #9a3412 !important; }
+.pz .sd-d3 .sell-tools .badge { background: #dc2626; color: #fff; }
+.pz .sd-d3 .sell-bar { background: #f97316; }
+@media (min-width: 900px) {
+  .pz .sd-d3 .sell-l { display: grid; grid-template-columns: 104px minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "f h" "f q" "f g"; column-gap: 18px; padding: 0 0 0 18px; overflow: hidden; }
+  .pz .sd-d3 .sd-hi { grid-area: h; margin: 16px 0 10px; font-size: 26px; }
+  .pz .sd-d3 .sell-search { grid-area: q; max-width: 560px; margin-bottom: 14px; }
+  .pz .sd-d3 .pgrid { grid-area: g; overflow-y: auto; padding: 4px 4px 20px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  .pz .sd-d3 .sell-filters { grid-area: f; flex-direction: column; align-items: stretch; margin: 0; background: #1c1917; padding: 14px 10px; gap: 10px; min-height: 0; }
+  .pz .sd-d3 .sell-filters .sell-cats { flex-direction: column; overflow-y: auto; overflow-x: hidden; flex: 1; padding: 0; margin: 0; gap: 6px; }
+  .pz .sd-d3 .sell-cats .chip { flex-direction: column; height: auto; min-height: 76px; padding: 10px 4px; border-radius: 18px; background: transparent; border: 0; color: #d6d3d1; font-size: 12px; white-space: normal; text-align: center; line-height: 1.25; gap: 6px; }
+  .pz .sd-d3 .sell-cats .chip i { width: 34px; height: 34px; background: rgba(255, 255, 255, .08); color: #fff; font-size: 15px; }
+  .pz .sd-d3 .sell-cats .chip.on { background: #f97316; color: #fff; }
+  .pz .sd-d3 .sell-brand { max-width: none; width: 100%; background: #292524; color: #fff; border-color: #44403c; font-size: 12px; padding: 0 6px; }
+  .pz .sd-d3 .sell-r, .pz .sd-d3.show-cart .sell-r { margin: 14px; border: 0; border-radius: 24px; box-shadow: 0 10px 30px rgba(124, 45, 18, .10); padding: 16px; }
+  .pz .sell.sd-d3 { background: color-mix(in srgb, #f97316 5%, var(--card)); }
+}

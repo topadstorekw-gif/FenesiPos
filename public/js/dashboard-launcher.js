@@ -114,12 +114,37 @@
     }
   });
 
+  // ===== بطاقة «تصميم شاشة البيع» (sell.js يقرأ التصميم من sell/boot) =====
+  let sellCur = 'classic';
+  function paintSell(d) {
+    sellCur = d || 'classic';
+    document.querySelectorAll('#sellOpts [data-sell]').forEach(b => { const on = b.dataset.sell === sellCur; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  }
+  $('sellOpts')?.addEventListener('click', async e => {
+    const b = e.target.closest('[data-sell]');
+    if (!b || b.disabled || b.dataset.sell === sellCur) return;
+    const msg = $('sellMsg'), prev = sellCur;
+    paintSell(b.dataset.sell);
+    msg.textContent = 'جارٍ الحفظ…'; msg.className = 'save-msg';
+    try {
+      const r = await Api.put('admin/dashboard-ui', { sell: b.dataset.sell });
+      paintSell(r.sell);
+      msg.textContent = r.message; msg.className = 'save-msg ok';
+    } catch (err) {
+      paintSell(prev);
+      msg.textContent = err.message || 'تعذّر الحفظ.'; msg.className = 'save-msg err';
+    }
+  });
+
   document.addEventListener('admin:ready', e => {
     const admin = e.detail;
     fillUser(admin);
     const ro = !['owner', 'manager'].includes(admin.role);
     document.querySelectorAll('#uiOpts [data-ui]').forEach(b => { b.disabled = ro; });
     $('uiRo') && ($('uiRo').hidden = !ro);
+    document.querySelectorAll('#sellOpts [data-sell]').forEach(b => { b.disabled = ro; });
+    $('sellRo') && ($('sellRo').hidden = !ro);
+    if ($('sellOpts')) Api.get('admin/dashboard-ui').then(r => paintSell(r.sell)).catch(() => {});
     apply(window.AdminUi || 'classic');
     // بعض الأزرار تظهر بعد ملفاتها (إشعارات التطبيق، النسخ الاحتياطي…)
     setTimeout(build, 600);

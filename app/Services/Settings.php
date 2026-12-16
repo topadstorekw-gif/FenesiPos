@@ -13,7 +13,7 @@ class Settings
 {
     public const DEFAULTS = [
         // تصميم واجهة لوحة التحكم: classic = القائمة الجانبية (1)، pos = أيقونات مثل أجهزة الكاشير (2) — الإعدادات ← عام
-        'dashboard' => ['layout' => 'classic'],
+        'dashboard' => ['layout' => 'classic', 'sell' => 'classic'],
         // الوضع الليلي للمتجر: يتبع إعداد جهاز العميل تلقائياً (لوحة التحكم ← واجهة المتجر)
         'appearance' => [
             'dark_mode' => true,
