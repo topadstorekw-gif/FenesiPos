@@ -7,6 +7,8 @@
   <title>لوحة التحكم | FenesiPos</title>
   <link rel="stylesheet" href="vendor/quill/quill.snow.css">
 <link rel="stylesheet" href="css/dashboard.css">
+  <!-- تصميم الواجهة 2 (أيقونات): يُطبَّق قبل الرسم من آخر اختيار محفوظ، ثم يتأكد من الخادم (admin/auth/me ‏ui) -->
+  <script>try{if(localStorage.getItem('dash-ui')==='pos')document.documentElement.classList.add('ui-pos')}catch(e){}</script>
   <link rel="manifest" href="admin.webmanifest">
   <meta name="theme-color" content="#131921">
   <link rel="apple-touch-icon" href="images/store-logo-192.png">
@@ -76,6 +78,7 @@
   <div class="content">
     <!-- الشريط العلوي -->
     <header class="top">
+      <button class="ic grid-btn" id="gridBtn" type="button" aria-label="الرئيسية" title="الرئيسية"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></svg></button>
       <button class="ic burger" id="burger" aria-label="القائمة"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <h1 id="ttl">الرئيسية</h1>
       <div class="srch"><input type="search" id="gsearch" placeholder="ابحث برقم الطلب أو اسم العميل" aria-label="بحث"></div>
@@ -83,6 +86,11 @@
       <button class="ic push" id="themeBtn" aria-label="الوضع الليلي"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
       <a class="pos-btn" href="#pos/sell" title="نقطة البيع" aria-label="نقطة البيع"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M7 8h4M7 12h2"/></svg><span>نقطة البيع</span></a>
       <button class="ic" aria-label="الإشعارات"><svg viewBox="0 0 24 24"><path d="M6 17v-6a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/></svg><i class="dot"></i></button>
+      <!-- التصميم 2: الحساب والخروج (القائمة الجانبية مخفية) -->
+      <details class="ui-user" id="uiUser">
+        <summary aria-label="الحساب"><span class="av">م</span><span class="uu-name"></span></summary>
+        <div class="uu-pop"><b class="uu-name"></b><small class="uu-sub"></small><button type="button" id="uiLogout"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10"/></svg>تسجيل الخروج</button></div>
+      </details>
     </header>
 
     <main>
@@ -628,6 +636,23 @@
                 <span class="save-msg" id="sLogoMsg" role="status"></span>
               </div>
             </div>
+          </div>
+
+          <div class="card" data-tab="general" id="uiCard">
+            <h3>تصميم الواجهة</h3>
+            <p class="s">شكل لوحة التحكم لكل من يدخلها، على الكمبيوتر والتابلت والجوال</p>
+            <div class="ui-opts" id="uiOpts" role="radiogroup" aria-label="تصميم الواجهة">
+              <button type="button" role="radio" data-ui="classic" aria-checked="false">
+                <span class="ui-prev ui-prev-1" aria-hidden="true"><i></i><em></em><em></em><em></em></span>
+                <b>التصميم 1</b><small>القائمة الجانبية</small>
+              </button>
+              <button type="button" role="radio" data-ui="pos" aria-checked="false">
+                <span class="ui-prev ui-prev-2" aria-hidden="true"><i></i><u></u><u></u><u></u><u></u><u></u><u></u><u></u></span>
+                <b>التصميم 2</b><small>أيقونات مثل نقطة البيع</small>
+              </button>
+            </div>
+            <p class="hint" id="uiRo" hidden>التغيير للمالك أو المدير.</p>
+            <span class="save-msg" id="uiMsg" role="status"></span>
           </div>
 
           <div class="card" data-tab="accounts">
@@ -2239,6 +2264,7 @@
 <script src="js/dashboard-changelog.js"></script>
 <script src="js/dashboard-developer.js"></script>
 <script src="js/dashboard-settings-tabs.js"></script>
+<script src="js/dashboard-launcher.js"></script>
 <script src="vendor/quill/quill.js"></script>
 <script src="js/editor-tools.js"></script>
 <script src="js/dashboard-products.js"></script>

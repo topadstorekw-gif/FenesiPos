@@ -349,6 +349,31 @@ class SettingsController extends Controller
         ]);
     }
 
+    /** تصاميم واجهة لوحة التحكم: classic (1) القائمة الجانبية، pos (2) أيقونات مثل أجهزة الكاشير */
+    public const DASHBOARD_LAYOUTS = ['classic', 'pos'];
+
+    public static function dashboardLayout(): string
+    {
+        $l = (string) (app(Settings::class)->get('dashboard')['layout'] ?? 'classic');
+
+        return in_array($l, self::DASHBOARD_LAYOUTS, true) ? $l : 'classic';
+    }
+
+    /** GET /api/admin/dashboard-ui */
+    public function dashboardUi(): JsonResponse
+    {
+        return response()->json(['layout' => self::dashboardLayout(), 'layouts' => self::DASHBOARD_LAYOUTS]);
+    }
+
+    /** PUT /api/admin/dashboard-ui {layout: classic|pos} (المالك والمدير) — لكل من يدخل اللوحة (حساب الكاشير له شاشته الخاصة) */
+    public function saveDashboardUi(Request $request): JsonResponse
+    {
+        $d = $request->validate(['layout' => ['required', Rule::in(self::DASHBOARD_LAYOUTS)]], ['layout.in' => 'تصميم الواجهة غير معروف.']);
+        $this->settings->set('dashboard', ['layout' => $d['layout']]);
+
+        return response()->json(['layout' => $d['layout'], 'message' => $d['layout'] === 'pos' ? 'تم تفعيل التصميم 2: أيقونات نقطة البيع.' : 'تم تفعيل التصميم 1: القائمة الجانبية.']);
+    }
+
     /** GET /api/admin/appearance — الوضع الليلي للمتجر */
     public function appearance(): JsonResponse
     {

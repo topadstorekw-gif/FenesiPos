@@ -342,7 +342,8 @@
   // ===== التحقق من تسجيل دخول المدير =====
   const ROLES = { owner: 'المالك', manager: 'مدير', staff: 'موظف', cashier: 'كاشير' };
   Api.get('admin/auth/me')
-    .then(({ admin, lock, locks }) => {
+    .then(({ admin, lock, locks, ui }) => {
+      window.AdminUi = ui === 'pos' ? 'pos' : 'classic';   // تصميم الواجهة (dashboard-launcher.js)
       window.AdminLockState = lock || null;   // قفل اللوحة عند عدم الاستخدام (dashboard-lock.js)
       if (lock && lock.locked) root.classList.add('dash-locked');   // لا تظهر البيانات قبل رمز PIN
       $('meName').textContent = admin.name;
@@ -360,6 +361,7 @@
       // حساب الكاشير: لا يرى إلا البيع وفواتير المحل وعملاء المحل (والسيرفر يمنع الباقي)
       if (admin.role === 'cashier') {
         root.classList.add('cashier-acct');
+        root.classList.remove('ui-pos');   // الكاشير له شاشته الخاصة
         if (!/^#pos\/(sell|sales|sale|customers|customer)(\/|$)/.test(location.hash)) location.hash = 'pos/sell';
         return;
       }

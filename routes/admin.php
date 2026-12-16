@@ -125,6 +125,8 @@ Route::put('payments', [AdminPayments::class, 'update'])->middleware('admin.role
 Route::get('settings', [AdminSettings::class, 'show']);
 Route::put('settings', [AdminSettings::class, 'update'])->middleware('admin.role:owner,manager');
 Route::get('appearance', [AdminSettings::class, 'appearance']);
+Route::get('dashboard-ui', [AdminSettings::class, 'dashboardUi']);
+Route::put('dashboard-ui', [AdminSettings::class, 'saveDashboardUi'])->middleware('admin.role:owner,manager');
 Route::put('appearance', [AdminSettings::class, 'saveAppearance'])->middleware('admin.role:owner,manager');
 Route::post('settings/test-mail', [AdminSettings::class, 'testMail'])->middleware(['admin.role:owner,manager', 'throttle:6,1']);
 Route::post('settings/logo', [AdminSettings::class, 'logo'])->middleware(['admin.role:owner,manager', 'throttle:20,1']);
