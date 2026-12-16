@@ -198,6 +198,22 @@
     await load();
   }
 
+  // ===== المبيعات والأرباح حسب الكاشير (reports/control ‏cashiers) =====
+  async function Cashiers(body, alive) {
+    const d = await Api.get('reports/control?' + qs(rp()));
+    if (!alive()) return;
+    const rows = d.cashiers || [];
+    const sales = rows.reduce((a, r) => a + r.total - r.refunded, 0), profit = rows.reduce((a, r) => a + r.profit, 0);
+    const item = (l, v, cls = '') => `<span class="${cls}">${l} <b dir="ltr">${v}</b></span>`;
+    body.innerHTML = rows.length ? `<div class="rq-sum"><span>${int(rows.length)} كاشير · مبيعات ${money(sales)}</span><b class="${neg(profit)}">ربح ${money(profit)}</b></div>
+      <div class="list">${rows.map(r => `<div class="li">
+        <span class="th rq-th"><span>${esc((r.name || '؟').trim().charAt(0))}</span></span>
+        <span class="tx"><b>${esc(r.name)}</b><small>${item('فواتير', int(r.count))}${item('مبيعات', money(r.total - r.refunded))}${item('متوسط الفاتورة', money(r.average))}${r.discount > 0.0005 ? item('خصومات', money(r.discount)) : ''}${r.refunded > 0.0005 ? item('مرتجع', money(r.refunded)) : ''}${r.voids ? item('ملغاة', int(r.voids)) : ''}</small></span>
+        <span class="end"><b class="${neg(r.profit)}">${money(r.profit)}</b><small>ربح</small></span></div>`).join('')}</div>
+      <p class="muted small" style="margin-top:8px">مبيعات المحل فقط (طلبات المتجر ما لها كاشير). الربح = المبيعات − تكلفة البضاعة − أجرة التوصيل.</p>`
+      : emptyState('لا توجد مبيعات للكاشيرية في هذه الفترة.');
+  }
+
   // ===== حركة المخزون (نفس جدول صفحة حركة المخزون) =====
   async function Moves(body, alive) {
     body.innerHTML = '';
@@ -210,6 +226,7 @@
     ['profit', 'الأرباح', Profit, true],
     ['products', 'حسب المنتج', Products, true],
     ['invoices', 'حسب الفاتورة', Invoices, true],
+    ['cashiers', 'حسب الكاشير', Cashiers, true],
     ['due', 'المستحقات', Dues, false],
     ['moves', 'حركة المخزون', Moves, true],
   ];
