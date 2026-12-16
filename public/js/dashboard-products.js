@@ -696,6 +696,17 @@
     try { const r = await Api.get('admin/systempos/barcode/new'); $('peBarcode').value = r.barcode; markDirty(); }
     catch (err) { $('peMsg').textContent = err.message; $('peMsg').className = 'save-msg err'; }
   });
+  // مسح الباركود بكاميرا الآيفون/الآيباد (نفس قارئ نقطة البيع)
+  $('peBarScan').addEventListener('click', async () => {
+    try {
+      const S = await window.PosLoadScanner();
+      S.open({ title: 'مسح باركود المنتج', onCode: code => {
+        $('peBarcode').value = String(code).replace(/\s+/g, '');
+        markDirty();
+        return 'تم: ' + code;
+      } });
+    } catch (err) { $('peMsg').textContent = err.message || 'تعذّر فتح الكاميرا.'; $('peMsg').className = 'save-msg err'; }
+  });
   $('peAdjGo').addEventListener('click', async () => {
     const m = $('peAdjMsg');
     const qty = $('peAdjQty').value, note = $('peAdjNote').value.trim();

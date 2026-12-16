@@ -392,11 +392,21 @@
             <div class="pe-main">
               <div class="card">
                 <h3>المعلومات الأساسية</h3>
-                <p class="s">اسم المنتج كما يظهر في المتجر والفواتير</p>
+                <p class="s">الحقول المعلّمة بـ <b class="req">*</b> فقط مطلوبة، والباقي اختياري.</p>
                 <div class="form-grid">
                   <div class="fld span2">
-                    <label for="peName">اسم المنتج <span class="ml-count" data-count="peName" data-max="200"></span></label>
-                    <input class="fi" id="peName" name="name_ar" maxlength="200" required placeholder="مثال: سماعة جيمنج HyperX Cloud II لاسلكية">
+                    <label for="peName">اسم المنتج <b class="req" aria-hidden="true">*</b> <span class="ml-count" data-count="peName" data-max="200"></span></label>
+                    <input class="fi" id="peName" name="name_ar" maxlength="200" required autocomplete="off" enterkeyhint="next" placeholder="مثال: ايفون 15 برو ماكس 256GB">
+                    <small class="ferr"></small>
+                  </div>
+                  <div class="fld">
+                    <label for="pePrice">السعر الأصلي (د.ك) <b class="req" aria-hidden="true">*</b></label>
+                    <input class="fi ltr" id="pePrice" name="price" type="number" inputmode="decimal" min="0" step="0.001" required enterkeyhint="next" placeholder="0.000">
+                    <small class="ferr"></small>
+                  </div>
+                  <div class="fld">
+                    <label for="peStock">الكمية المتوفرة <b class="req" aria-hidden="true">*</b></label>
+                    <input class="fi ltr" id="peStock" name="stock_qty" type="number" inputmode="numeric" pattern="[0-9]*" min="0" step="1" value="0" required enterkeyhint="done">
                     <small class="ferr"></small>
                   </div>
                   <div class="pe-off fld span2">
@@ -499,13 +509,8 @@
                 <div class="sw-row"><div><b id="pePreLbl">الحجز المسبق</b><p>عند نفاد الكمية يبقى زر «احجز الآن» بدل «نفدت الكمية»، ويُشحن الطلب عند توفر المنتج.</p></div><button type="button" class="tg" role="switch" aria-checked="false" aria-labelledby="pePreLbl" id="pePreorder"></button></div>
                 <div class="fld" id="pePreNoteWrap" hidden><label for="pePreNote">ملاحظة الحجز (تظهر للعميل)</label><input class="fi" id="pePreNote" name="preorder_note" maxlength="150" placeholder="مثال: يصل خلال أسبوعين"></div>
               </div>
-              <div class="card">
+              <div class="pe-off card">
                 <h3>السعر</h3>
-                <div class="fld">
-                  <label for="pePrice">السعر الأصلي (د.ك)</label>
-                  <input class="fi ltr" id="pePrice" name="price" type="number" inputmode="decimal" min="0" step="0.001" placeholder="0.000">
-                  <small class="ferr"></small>
-                </div>
                 <div class="pe-off fld">
                   <label for="peSale">سعر الخصم (د.ك) <span class="opt">(اختياري)</span></label>
                   <input class="fi ltr" id="peSale" name="sale_price" type="number" inputmode="decimal" min="0" step="0.001" placeholder="اتركه فارغاً بدون خصم">
@@ -514,14 +519,9 @@
                 </div>
               </div>
               <div class="card">
-                <h3>المخزون والشحن</h3>
+                <h3>المخزون</h3>
                 <div class="fld">
-                  <label for="peStock">الكمية المتوفرة</label>
-                  <input class="fi ltr" id="peStock" name="stock_qty" type="number" inputmode="numeric" min="0" step="1" value="0">
-                  <small class="ferr"></small>
-                </div>
-                <div class="fld">
-                  <label for="peLow">تنبيه عند انخفاض الكمية إلى</label>
+                  <label for="peLow">تنبيه عند انخفاض الكمية إلى <span class="opt">(اختياري)</span></label>
                   <input class="fi ltr" id="peLow" name="low_stock_threshold" type="number" inputmode="numeric" min="0" step="1" value="5">
                   <small class="ferr"></small>
                 </div>
@@ -540,7 +540,7 @@
                 <h3>نقطة البيع والمحل</h3>
                 <div class="fld">
                   <label for="peBarcode">الباركود <span class="opt">(اختياري)</span></label>
-                  <div class="pe-inrow"><input class="fi ltr" id="peBarcode" name="barcode" maxlength="64" dir="ltr" placeholder="امسح أو اكتب الباركود"><button type="button" class="btn o sm" id="peBarGen">توليد</button></div>
+                  <div class="pe-inrow"><input class="fi ltr" id="peBarcode" name="barcode" maxlength="64" dir="ltr" placeholder="امسح أو اكتب الباركود"><button type="button" class="btn o sm pe-scan" id="peBarScan" aria-label="مسح الباركود بالكاميرا"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg>مسح</button><button type="button" class="btn o sm" id="peBarGen">توليد</button></div>
                   <small class="ferr"></small>
                 </div>
                 <div class="fld" id="peCostWrap">

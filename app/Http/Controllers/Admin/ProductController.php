@@ -303,7 +303,10 @@ class ProductController extends Controller
 
     private function validated(Request $request, ?int $id = null): array
     {
-        $slug = self::slugify((string) ($request->input('slug') ?: $request->input('name_en') ?: $request->input('name_ar')));
+        // رابط المنتج: خانته مخفية في اللوحة ← يُنشأ تلقائياً من الاسم، ولو تكرر الاسم يُضاف رقم (-2، -3…)
+        $autoSlug = ! filled($request->input('slug'));
+        $slug = self::slugify((string) ($request->input('slug') ?: $request->input('name_en') ?: $request->input('name_ar')))
+            ?: 'p-'.strtolower(\Illuminate\Support\Str::random(6));
         $request->merge([
             'slug' => $slug,
             'name_ar' => trim((string) $request->input('name_ar')),
@@ -385,7 +388,13 @@ class ProductController extends Controller
             'category_ids.*.exists' => 'قسم مختار غير موجود.',
         ]);
 
-        if (DB::table('products')->where('slug', $data['slug'])->when($id, fn ($q) => $q->where('id', '!=', $id))->exists()) {
+        $taken = fn (string $sl) => DB::table('products')->where('slug', $sl)->when($id, fn ($q) => $q->where('id', '!=', $id))->exists();
+        if ($autoSlug && $taken($data['slug'])) {
+            $base = mb_substr($data['slug'], 0, 84);
+            for ($n = 2; $taken("$base-$n"); $n++);
+            $data['slug'] = "$base-$n";
+        }
+        if ($taken($data['slug'])) {
             throw ValidationException::withMessages(['slug' => 'هذا الرابط مستخدم لمنتج آخر. غيّره قليلاً.']);
         }
         if (! empty($data['sku'])) {

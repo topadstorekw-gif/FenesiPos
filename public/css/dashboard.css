@@ -2200,3 +2200,14 @@ a.tr-who:hover, a.tr-ip:hover { text-decoration: underline; }
 .cl-last-h { margin: 18px 2px 10px; font-size: 16px; }
 /* محرر المنتج المختصر (طلب المالك): الحقول المخفية تبقى قيمها محفوظة للمنتجات القديمة */
 .pe-off, .ui-off { display: none !important; }   /* ui-off: أقسام مخفية بطلب المالك (كل ما يخص SEO) */
+
+/* ===== محرر المنتج على الآيفون والآيباد ===== */
+.req { color: var(--r, #d93025); font-weight: 800; margin-inline-start: 2px; }
+.pe-scan { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.pe-scan svg { width: 18px; height: 18px; flex: none; }
+#pedit .fi, #pedit select, #pedit textarea { font-size: 16px; min-height: 46px; } /* 16px = سفاري لا يكبّر الصفحة عند الكتابة */
+#pedit .btn { min-height: 44px; }
+#pedit .pe-cats label { min-height: 44px; display: flex; align-items: center; gap: 10px; }
+#pedit .pe-cats input[type=checkbox], #pedit input[type=checkbox] { width: 22px; height: 22px; }
+#pedit .save-bar { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+@media (max-width: 380px) { #pedit .pe-inrow { flex-wrap: wrap; } }
