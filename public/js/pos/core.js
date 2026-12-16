@@ -232,7 +232,7 @@
     window.scrollTo(0, 0);
     const views = { purchases: Purchases, purchase: Purchase, suppliers: Suppliers, supplier: Supplier, movements: Movements, labels: Labels, ...VIEWS };
     // صفحة «المخزون» (home) حُذفت بطلب المالك: أي رابط قديم أو غير معروف يفتح شاشة البيع
-    if (!views[name]) { location.replace('#pos/sell'); return; }
+    if (!views[name]) { if (name !== 'sell' && views.sell) location.replace('#pos/sell'); else { setTitle('نقطة البيع'); v.innerHTML = emptyState('تعذّر فتح الصفحة. حدّث الصفحة وحاول مرة ثانية.'); } return; }
     const fn = views[name];
     // صفحة قفلها المطوّر (صفحة «المطوّر» في اللوحة)
     const devKey = 'pos:' + ({ sale: 'sales', customer: 'customers', 'product-sales': 'reports', activity: 'settings', cashiers: 'settings' }[name] || top);

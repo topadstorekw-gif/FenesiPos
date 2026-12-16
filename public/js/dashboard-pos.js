@@ -34,6 +34,7 @@
   let scanLoading = null;
   window.PosLoadScanner = function () {
     if (window.PosScanner || loaded.scanner) return Promise.resolve(window.PosScanner);
+    if (loading) return loading.then(() => window.PosScanner);   // نقطة البيع قيد التحميل وفيها القارئ
     addCss();
     scanLoading = scanLoading || new Promise((ok, fail) => {
       const s = document.createElement('script');
@@ -44,21 +45,35 @@
     });
     return scanLoading;
   };
+  // ملفات نقطة البيع تُحمَّل مرة واحدة بالترتيب. لو فشل أي ملف (انقطاع إنترنت أو أثناء تحديث المتجر)
+  // ما نكمّل بنصف الملفات (كان يسبب «reading 'start'» وتعليق الصفحة) — نطلب تحديث الصفحة.
+  let broken = false;
   function load() {
+    if (broken) return Promise.reject(new Error('RELOAD'));
     if (loading) return loading;
     loading = (scanLoading || Promise.resolve()).catch(() => {}).then(() => new Promise((ok, fail) => {
       addCss();
-      const files = FILES.filter(f => !loaded[f]);
-      let left = files.length;
+      const files = FILES.filter(f => !loaded[f] && !(f === 'scanner' && window.PosScanner));
+      if (!files.length) { ok(); return; }
+      let left = files.length, bad = false;
+      const done = () => { if (--left) return; bad ? fail(new Error('RELOAD')) : ok(); };
       files.forEach(f => {
         const s = document.createElement('script');
         s.src = 'js/pos/' + f + '.js' + V; s.async = false;   // بالترتيب
-        s.onload = () => { loaded[f] = true; if (!--left) ok(); };
-        s.onerror = () => { loading = null; fail(new Error('تعذّر تحميل نقطة البيع. تحقق من الإنترنت.')); };
+        s.onload = () => { loaded[f] = true; done(); };
+        s.onerror = () => { bad = true; done(); };
         document.body.appendChild(s);
       });
-    })).then(() => window.POS.start());
+    })).then(() => {
+      if (!window.POS || typeof window.POS.start !== 'function') throw new Error('RELOAD');
+      return window.POS.start();
+    }).catch(e => { if (e.message === 'RELOAD' || !window.POS) broken = true; else loading = null; throw e; });
     return loading;
+  }
+  // رسالة الخطأ مع زر تحديث الصفحة
+  function failBox(e) {
+    const msg = e.message === 'RELOAD' ? 'تعذّر تحميل نقطة البيع (انقطع الإنترنت أو تحدّث المتجر قبل قليل).' : e.message;
+    $('pzView').innerHTML = `<div class="empty"><p>${String(msg).replace(/</g, '&lt;')}</p><button type="button" class="btn" onclick="location.reload()">تحديث الصفحة</button></div>`;
   }
 
   // ===== التوجيه =====
@@ -80,7 +95,7 @@
       await load();
       window.POS.route(path || 'sell');
     } catch (e) {
-      $('pzView').innerHTML = `<div class="empty">${String(e.message).replace(/</g, '&lt;')}</div>`;
+      failBox(e);
     }
   }
   window.addEventListener('hashchange', show);

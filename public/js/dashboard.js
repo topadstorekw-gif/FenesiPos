@@ -436,6 +436,8 @@
   // فتح صفحة مباشرة من الرابط، مثل dashboard.html#categories
   const fromHash = () => {
     const [v, sub] = location.hash.slice(1).split('/');
+    // رجوع لرابط بدون صفحة (الرئيسية): نخرج من نقطة البيع أو أي صفحة مفتوحة
+    if (!v) { if ($('home').hidden) view('home', document.querySelector('.nav[data-v="home"]')); return; }
     if (!TITLES[v] || v === 'pos') return;   // روابط #pos/… يتولاها dashboard-pos.js
     if ($(v).hidden) view(v, document.querySelector(`.nav[data-v="${v}"]`));
     // رابط مباشر لعنصر داخل الصفحة، مثل dashboard.html#orders/15

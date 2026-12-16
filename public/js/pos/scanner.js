@@ -1,6 +1,6 @@
 // نقطة البيع: مسح الباركود بكاميرا الجوال (180، 24) + قارئ الباركود الخارجي (USB/بلوتوث)
 // الكاميرا: BarcodeDetector المدمج في المتصفح إن وُجد، وإلا مكتبة ZXing (تُحمَّل عند أول فتح فقط)
-const PosScanner = (function () {
+var PosScanner = window.PosScanner || (function () {   // var: لو انحمّل الملف مرتين ما يطلع خطأ
   const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'code_93', 'itf', 'qr_code'];
   let zxingLoading = null;
 
