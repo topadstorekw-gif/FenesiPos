@@ -344,12 +344,12 @@
   function customerSheet(onDone) {
     const t = tab();
     const [ccv, locv] = t.customer?.phone ? splitPhone(t.customer.phone) : [T.prefs.cc || '965', ''];
-    const s = sheet({ title: 'العميل', body: `<div class="cs">
+    const s = sheet({ title: 'العميل', body: `<div class="cs-box">
       <div class="cs-top"><select name="cc" class="cs-cc" aria-label="رمز الدولة">${CC.map(([k, f, n]) => `<option value="${k}" ${k === ccv ? 'selected' : ''}>${f} +${k} ${n}</option>`).join('')}</select>
       <label class="cs-search">${I.search}<input name="q" type="search" inputmode="tel" autocomplete="off" placeholder="اكتب رقم الجوال…" value="${esc(locv)}"></label></div>
       <div data-res class="cs-res"><p class="cs-tip">ابدأ بكتابة رقم الجوال — النتائج تظهر مباشرة</p></div>
     </div>`, foot: `${t.customer ? '<button class="btn o" data-rm>إزالة العميل</button>' : ''}<button class="btn o" data-x>إغلاق</button>` });
-    const box = $('.cs', s.el), q = $('[name=q]', box), res = $('[data-res]', box);
+    const box = $('.cs-box', s.el), q = $('[name=q]', box), res = $('[data-res]', box);
     const done = c => { t.customer = { phone: c.phone, name: c.name || '', id: c.id || null, due: c.due || 0, address: c.address || '' }; save(); renderCart(); s.close(); onDone && onDone(); };
     const ccSel = $('[name=cc]', box);
     // الرقم الدولي الكامل: رمز الدولة المختار + الرقم (أو الرقم كاملاً إن كُتب بـ 00 / مع الرمز)
