@@ -2212,3 +2212,6 @@ a.tr-who:hover, a.tr-ip:hover { text-decoration: underline; }
 #pedit .save-bar { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
 @media (max-width: 380px) { #pedit .pe-inrow { flex-wrap: wrap; } }
 .site-off .store-link { display: none !important; }
+/* محرر المنتج المختصر: عمود واحد بالوسط بدل الشريط الجانبي الطويل (الآيباد والكمبيوتر) */
+#pedit { width: 100%; max-width: 860px; margin-inline: auto; }
+#pedit .pe-grid { grid-template-columns: minmax(0, 1fr); }
