@@ -706,7 +706,7 @@
             ${fl('موعد السداد (اختياري)', `<input name="due_date" type="date" value="${esc(st.due_date)}">`, 'يظهر في «ديون الموردين» وينبهك عند التأخر')}
           </form>
           <div class="card"><h3>📎 فاتورة المورد <small class="muted">ارفقها للرجوع لها</small></h3><div data-files></div></div>
-          <div class="card"><h3>مصاريف وخصم <span class="sp"></span><button type="button" class="btn o sm" data-extra>${I.plus} شحن / جمارك</button></h3>
+          <div class="card ui-off" hidden><h3>مصاريف وخصم <span class="sp"></span><button type="button" class="btn o sm" data-extra>${I.plus} شحن / جمارك</button></h3>
             <div data-extras class="f"></div>
             <p class="hint" style="margin:6px 0 10px">المصاريف والخصم توزَّع على تكلفة القطع حسب قيمتها.</p>
             ${fl('خصم من المورد (د.ك)', `<input data-discount type="number" inputmode="decimal" step="0.001" min="0" value="${st.discount || ''}" placeholder="0.000">`)}</div>
