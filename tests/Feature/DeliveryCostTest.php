@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 /**
  * أجرة التوصيل على المتجر (المندوب / شركة الشحن): العميل يدفع 40 + توصيل 2 = 42، المندوب يأخذ 3 →
- * المبيعات 42، وصافي التوصيل −1 ينخصم من الأرباح. الأجرة تُحفظ على الطلب وقت إنشائه.
+ * المبيعات 42، وصافي التوصيل −1 ينخصم من الأرباح. الأجرة تُحفظ على الطلب وقت إنشائه (طلبات المتجر القديمة تُدخل مباشرة).
  */
 class DeliveryCostTest extends TestCase
 {
@@ -44,24 +44,31 @@ class DeliveryCostTest extends TestCase
         return [$id, $v];
     }
 
-    private function order(int $pid, array $over = []): string
+    /**
+     * طلب متجر قديم كما كان ينشئه POST /api/orders (حُذف مع المتجر): 2 × 20 + توصيل 2 = 42،
+     * تكلفة البند من المنتج (snapshotOrderCost) وأجرة التوصيل من الإعدادات وقت الإنشاء (DeliveryCost::forOrder).
+     */
+    private function order(int $pid, int $vid): int
     {
-        $body = $over + [
-            'token' => 'tok-'.bin2hex(random_bytes(8)), 'items' => [['id' => "db-{$pid}", 'qty' => 2, 'price' => 20]],
-            'country' => 'KW', 'delivery' => 'standard', 'payment' => 'cod', 'expected_total' => 42,
-            'name' => 'سالم علي', 'phone' => '+96551234567', 'email' => 'buyer@x.com', 'governorate' => 'العاصمة', 'area' => 'الشامية',
-            'block' => '1', 'street' => '2', 'house' => '3',
-        ];
+        $id = DB::table('orders')->insertGetId([
+            'order_number' => (string) random_int(100000, 999999), 'status' => 'new', 'payment_status' => 'pending', 'payment_method' => 'cod',
+            'currency_code' => 'KWD', 'exchange_rate' => 1, 'subtotal' => 40, 'discount' => 0, 'shipping_fee' => 2, 'total' => 42,
+            'customer_name' => 'سالم علي', 'customer_email' => 'buyer@x.com', 'customer_phone' => '+96551234567', 'shipping_country' => 'KW',
+            'shipping_address' => json_encode(['country' => 'KW', 'country_name' => 'الكويت', 'delivery' => ['id' => 'standard', 'label' => 'توصيل عادي']], JSON_UNESCAPED_UNICODE),
+            'delivery_cost' => \App\Services\DeliveryCost::forOrder('KW', false),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('order_items')->insert(['order_id' => $id, 'product_id' => $pid, 'variant_id' => $vid, 'name_ar' => 'سماعة', 'sku' => 'S1',
+            'unit_price' => 20, 'qty' => 2, 'line_total' => 40, 'unit_cost' => 15]);
 
-        return $this->postJson('/api/orders', $body)->assertCreated()->json('order.number');
+        return $id;
     }
 
-    public function test_store_order_keeps_courier_cost_and_profit_deducts_it(): void
+    public function test_store_order_courier_cost_and_profit_deducts_it(): void
     {
-        [$pid] = $this->product();
+        [$pid, $vid] = $this->product();
         // الإعداد الافتراضي: أجرة المندوب 3 — العميل يدفع 40 + 2
-        $n1 = $this->order($pid);
-        $o1 = DB::table('orders')->where('order_number', $n1)->first();
+        $o1 = DB::table('orders')->find($this->order($pid, $vid));
         $this->assertEquals(42, $o1->total);
         $this->assertEquals(3, $o1->delivery_cost);
 

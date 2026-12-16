@@ -7,7 +7,7 @@ use App\Services\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** صفحة Bio (/links) + إعداداتها في لوحة التحكم ← الإعدادات ← صفحة Bio */
+/** إعدادات صفحة Bio في لوحة التحكم ← الإعدادات ← صفحة Bio (وتطبيق الإدارة). صفحة /links العامة حُذفت (نقطة بيع فقط)، فبيانات الصفحة تُقرأ من المعاينة */
 class BioPageTest extends TestCase
 {
     use RefreshDatabase;
@@ -17,12 +17,10 @@ class BioPageTest extends TestCase
         return Admin::create(['name' => 'A', 'email' => "{$role}@x.com", 'password' => bcrypt('x12345678'), 'role' => $role, 'is_active' => true]);
     }
 
-    /** بيانات الصفحة كما وضعها الخادم في window.LINKS_CONFIG */
-    private function config(string $html): array
+    /** بيانات الصفحة من الإعدادات المحفوظة (المعاينة بدون حقول = المحفوظ) */
+    private function config(): array
     {
-        $this->assertSame(1, preg_match('#window\.LINKS_CONFIG=(.+?);</script>#s', $html, $m));
-
-        return json_decode($m[1], true);
+        return $this->postJson('/api/admin/bio/preview', [])->assertOk()->json('config');
     }
 
     /** أخطاء التحقق بصيغة المشروع: error.fields */
@@ -42,10 +40,8 @@ class BioPageTest extends TestCase
     public function test_default_page_uses_store_name_and_hides_links_without_value(): void
     {
         app(Settings::class)->set('store', ['name_ar' => 'توب اد', 'phone' => '+96551234567']);
-        $r = $this->get('/links')->assertOk();
-        $this->assertStringContainsString('<title>توب اد | روابطنا</title>', $r->getContent());
-        $this->assertStringNotContainsString('links-config.js', $r->getContent());
-        $c = $this->config($r->getContent());
+        $this->actingAs($this->admin(), 'admin');
+        $c = $this->config();
         $this->assertSame('توب اد', $c['store']['name']['ar']);
         $this->assertSame('/images/store-logo.png', $c['store']['logo']);
         $this->assertCount(4, $c['store']['showcase']);
@@ -84,7 +80,7 @@ class BioPageTest extends TestCase
         $this->putJson('/api/admin/bio', $body)->assertOk()->assertJsonPath('bio.shop_url', '/deals')->assertJsonPath('message', 'تم حفظ صفحة Bio.');
         $this->assertDatabaseHas('audit_log', ['action' => 'settings.bio']);
 
-        $c = $this->config($this->get('/links')->assertOk()->getContent());
+        $c = $this->config();
         $this->assertSame('متجر <b>التجربة</b>', $c['store']['name']['ar']);
         $this->assertSame('Test Store', $c['store']['name']['en']);
         $this->assertSame('/uploads/media/logo.png', $c['store']['logo']);
@@ -104,8 +100,6 @@ class BioPageTest extends TestCase
         $this->assertNotNull($c['apps']['ios']);
         $this->assertNull($c['apps']['android']);
         $this->assertSame('شكراً لزيارتك', $c['ui']['rights']['ar']);
-        // HTML في الاسم لا يكسر الصفحة (يُرسل كنص داخل JSON)
-        $this->assertStringNotContainsString('<b>التجربة', $this->get('/links')->getContent());
     }
 
     public function test_validation_messages(): void
@@ -116,22 +110,13 @@ class BioPageTest extends TestCase
             ['links.0.value', 'links.1.value', 'links.2.value']);
         // زر مفعّل بدون قيمة ولا يوجد رقم في إعدادات المتجر: يُحفظ لكنه لا يظهر في الصفحة
         $this->putJson('/api/admin/bio', $this->body(['links' => [$link('phone', ''), $link('email', 'a@b.co')]]))->assertOk();
-        $c = $this->config($this->get('/links')->getContent());
+        $c = $this->config();
         $this->assertSame(['email'], array_column($c['contact']['items'], 'type'));
         $this->assertSame('mailto:a@b.co', $c['contact']['items'][0]['url']);
         $this->assertErrors($this->putJson('/api/admin/bio', $this->body(['ios_url' => 'http://x.com', 'shop_url' => 'javascript:x', 'logo' => '../../.env'])), ['ios_url', 'shop_url', 'logo']);
         $perk = ['icon' => 'star', 'text' => 'x', 'text_en' => ''];
         $this->assertErrors($this->putJson('/api/admin/bio', $this->body(['perks' => array_fill(0, 5, $perk)])), ['perks']);
         $this->assertErrors($this->putJson('/api/admin/bio', $this->body(['links' => [['type' => 'bad'] + $link('link', '/x')]])), ['links.0.type']);
-    }
-
-    public function test_disabled_page_redirects_but_admin_can_preview(): void
-    {
-        $this->actingAs($this->admin(), 'admin')->putJson('/api/admin/bio', $this->body(['enabled' => false]))->assertOk();
-        $this->get('/links?preview=1')->assertOk();
-        auth('admin')->logout();
-        $this->get('/links')->assertRedirect('/');
-        $this->get('/links?preview=1')->assertRedirect('/');
     }
 
     public function test_preview_returns_config_without_saving(): void

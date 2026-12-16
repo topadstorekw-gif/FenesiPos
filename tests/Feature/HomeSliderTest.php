@@ -7,7 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/** سلايدر الصفحة الرئيسية: الحفظ من اللوحة والرسم من الخادم */
+/** سلايدر الصفحة الرئيسية: الحفظ والتحقق من اللوحة وتطبيق الإدارة (رسم المتجر حُذف) */
 class HomeSliderTest extends TestCase
 {
     use RefreshDatabase;
@@ -45,10 +45,8 @@ class HomeSliderTest extends TestCase
         return ['url' => $this->files[$k]];
     }
 
-    public function test_save_validate_and_render(): void
+    public function test_save_and_validate(): void
     {
-        $this->assertStringNotContainsString('homeSlider', $this->get('/')->getContent());
-
         $cat = DB::table('categories')->insertGetId(['slug' => 'gaming', 'name_ar' => 'ألعاب', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
         $hidden = DB::table('categories')->insertGetId(['slug' => 'old', 'name_ar' => 'قديم', 'is_active' => false, 'created_at' => now(), 'updated_at' => now()]);
         $this->actingAs($this->admin(), 'admin');
@@ -73,44 +71,23 @@ class HomeSliderTest extends TestCase
         $this->assertSame(1600, $saved['slides'][0]['image']['desktop']['w']);   // الأبعاد تُقرأ من الصورة
         $this->assertNotEmpty($saved['slides'][0]['id']);
 
-        $html = $this->get('/')->getContent();
-        $this->assertStringContainsString('id="homeSlider"', $html);
-        $this->assertSame(3, substr_count($html, 'class="hs-slide"'));                  // المتوقفة لا تظهر
-        $this->assertStringContainsString('href="/c/gaming"', $html);
-        $this->assertStringContainsString('<div class="hs-slide" role="group"', $html);  // قسم مخفي = بدون رابط
-        $this->assertStringContainsString('href="https://example.com/a" target="_blank" rel="noopener"', $html);
-        $this->assertSame(1, substr_count($html, 'fetchpriority="high" draggable'));     // أول صورة فقط
-        $this->assertSame(2, substr_count($html, 'loading="lazy" draggable'));
-        $this->assertStringContainsString('srcset="/'.$this->files['m'].'"', $html);
-        // preload بعد viewport، لكل شاشة صورتها
-        $this->assertMatchesRegularExpression('~name="viewport"[^>]*>\s*<link rel="preload" as="image" href="/'.preg_quote($this->files['d'], '~').'" media="\(min-width: 1024px\)"~', $html);
-        $this->assertStringContainsString('data-autoplay="5"', $html);
-        $this->assertStringContainsString('data-fit-t data-fit-m', $html);   // بدون صورة جوال: تُعرض كاملة
-
-        $this->getJson('/api/home')->assertOk()->assertJsonPath('slider.slides.0.link', '/c/gaming')->assertJsonCount(3, 'slider.slides')
-            ->assertJsonPath('slider.slides.0.fit', fn ($f) => is_array($f) && array_key_exists('mobile', $f));
-
-        // صورة محذوفة من الوسائط: الشريحة تختفي بدل صورة مكسورة
-        unlink(public_path($this->files['x']));
-        $this->assertSame(1, substr_count($this->get('/')->getContent(), 'class="hs-slide"'));
+        $this->getJson('/api/admin/slider')->assertOk()->assertJsonCount(4, 'slider.slides')
+            ->assertJsonPath('slider.slides.3.active', false)->assertJsonPath('slider.slides.2.link_url', 'https://example.com/a')
+            ->assertJsonPath('slider.effect', 'slide');
 
         // الحركة والظل
-        $this->assertStringContainsString('data-effect="slide"', $html);
         $this->putJson('/api/admin/slider', $body([$s1], ['effect' => 'spin']))->assertStatus(422);
         $this->putJson('/api/admin/slider', $body([$s1], ['shadow' => ['enabled' => true, 'strength' => 50, 'color' => 'red;x']]))->assertStatus(422);
         $this->putJson('/api/admin/slider', $body([$s1], ['shadow' => ['enabled' => true, 'strength' => 150, 'color' => '#000000']]))->assertStatus(422);
         $this->putJson('/api/admin/slider', $body([$s1], ['effect' => 'cube', 'shadow' => ['enabled' => true, 'strength' => 100, 'color' => '#FF9900']]))
             ->assertOk()->assertJsonPath('slider.effect', 'cube')->assertJsonPath('slider.shadow.color', '#ff9900');
-        $html = $this->get('/')->getContent();
-        $this->assertStringContainsString('data-effect="cube" style="--hs-sh: 0 16px 36px -5px rgba(255,153,0,0.63)"', $html);
-        $this->getJson('/api/home')->assertJsonPath('slider.effect', 'cube');
         // حفظ بدون الحقلين (نسخة قديمة من اللوحة/التطبيق) يبقي القيم
         $this->putJson('/api/admin/slider', $body([$s1]))->assertOk()->assertJsonPath('slider.effect', 'cube');
-        $this->putJson('/api/admin/slider', $body([$s1], ['shadow' => ['enabled' => false, 'strength' => 10, 'color' => '#000000']]))->assertOk();
-        $this->assertStringContainsString('style="--hs-sh: none"', $this->get('/')->getContent());
+        $this->putJson('/api/admin/slider', $body([$s1], ['shadow' => ['enabled' => false, 'strength' => 10, 'color' => '#000000']]))->assertOk()
+            ->assertJsonPath('slider.shadow.enabled', false)->assertJsonPath('slider.effect', 'cube');
 
-        $this->putJson('/api/admin/slider', $body([$s1], ['enabled' => false]))->assertOk();
-        $this->assertStringNotContainsString('homeSlider', $this->get('/')->getContent());
+        $this->putJson('/api/admin/slider', $body([$s1], ['enabled' => false]))->assertOk()->assertJsonPath('slider.enabled', false);
+        $this->getJson('/api/admin/slider')->assertJsonPath('slider.enabled', false);
     }
 
     public function test_staff_can_view_only(): void

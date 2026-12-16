@@ -7,7 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/** بطاقات الأقسام: اختيار شكل البطاقات من لوحة التحكم (config.style) ويصل للمتجر في /api/home */
+/** بطاقات الأقسام: اختيار شكل البطاقات من لوحة التحكم (config.style) — الحفظ والتحقق من اللوحة وتطبيق الإدارة (/api/home حُذف مع المتجر) */
 class HomeCardStylesTest extends TestCase
 {
     use RefreshDatabase;
@@ -23,9 +23,9 @@ class HomeCardStylesTest extends TestCase
         $this->postJson("/api/admin/home-sections/$id", ['cards' => $cards, 'style' => 'neon'])->assertStatus(422)
             ->assertJsonPath('error.fields.style.0', 'شكل البطاقات غير معروف.');
         $this->postJson("/api/admin/home-sections/$id", ['cards' => $cards, 'style' => 'circles'])->assertOk()->assertJsonPath('section.style', 'circles');
-        $home = collect($this->getJson('/api/home')->json('sections'))->where('type', 'categories')->firstWhere('title', 'بطاقات');
-        $this->assertSame('circles', $home['style']);
-        $this->assertSame('الهواتف', $home['cards'][0]['title']);
+        $sec = collect($this->getJson('/api/admin/home-sections')->assertOk()->json('sections'))->firstWhere('id', $id);
+        $this->assertSame('circles', $sec['style']);
+        $this->assertSame('الهواتف', $sec['cards'][0]['title']);
 
         // حفظ البطاقات بدون style يبقي الشكل السابق
         $this->postJson("/api/admin/home-sections/$id", ['cards' => $cards])->assertOk()->assertJsonPath('section.style', 'circles');

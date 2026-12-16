@@ -101,7 +101,7 @@ class SystemposTest extends TestCase
         $this->getJson(self::API.'/boot')->assertOk()->assertJsonPath('ready', true)->assertJsonPath('can.see_cost', true);
     }
 
-    public function test_pos_only_product_hidden_from_store_and_dashboard_but_counted(): void
+    public function test_pos_only_product_hidden_from_dashboard_but_counted(): void
     {
         $this->actingAs($this->admin(), 'admin');
         $p = $this->product();
@@ -110,8 +110,6 @@ class SystemposTest extends TestCase
         $this->assertSame(5, $p['stock']);
         $this->assertEquals(4.0, $p['cost']);
 
-        // لا يظهر في المتجر
-        $this->get('/p/'.$p['slug'])->assertNotFound();
         // لا يظهر في قائمة منتجات لوحة التحكم
         $this->assertSame(0, $this->getJson('/api/admin/products')->assertOk()->json('total'));
         // ويظهر بفلتر «مخفي من اللوحة» أو بالبحث بالباركود
@@ -124,7 +122,7 @@ class SystemposTest extends TestCase
 
         // تشغيل الظهور في المتجر ولوحة التحكم
         $this->postJson(self::API."/products/{$p['id']}/flags", ['is_visible' => true, 'in_dashboard' => true])->assertOk();
-        $this->get('/p/'.$p['slug'])->assertOk();
+        $this->assertTrue((bool) DB::table('products')->where('id', $p['id'])->value('is_visible'));
         $this->assertSame(1, $this->getJson('/api/admin/products')->json('total'));
     }
 

@@ -8,7 +8,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/** «المنتج الخارق»: تنظيف البلوكات، الحفظ من محرر المنتج، العرض في المتجر، FAQPage، النسخ من منتج آخر */
+/** «المنتج الخارق»: تنظيف البلوكات، الحفظ من محرر المنتج، بيانات المتجر، النسخ من منتج آخر */
 class SuperProductTest extends TestCase
 {
     use RefreshDatabase;
@@ -68,7 +68,7 @@ class SuperProductTest extends TestCase
         $this->assertSame('<b>x</b>', $icons['items'][0]['title']);   // نص فقط: المتجر يهرّبه عند العرض
     }
 
-    public function test_save_show_store_and_faq_schema(): void
+    public function test_save_and_store_data(): void
     {
         $this->actingAs($this->admin(), 'admin');
         $id = $this->postJson('/api/admin/products', $this->base(['super' => ['enabled' => true, 'sticky' => false, 'blocks' => $this->blocks()]]))
@@ -86,18 +86,11 @@ class SuperProductTest extends TestCase
         $this->assertArrayNotHasKey('hidden', $store['super']['blocks'][0]);
         $this->assertFalse($store['super']['sticky']);
 
-        $html = $this->get('/p/'.DB::table('products')->where('id', $id)->value('slug'))->assertOk()->getContent();
-        $this->assertStringContainsString('"@type":"FAQPage"', $html);
-        $this->assertStringContainsString('كم الكفالة؟', $html);
-        $this->assertStringNotContainsString('بدون جواب","acceptedAnswer', $html);
-        $this->assertStringContainsString('js/super-product.js', $html);
-
         // الإيقاف: يبقى محفوظاً للوحة لكن لا يظهر في المتجر
         $this->postJson("/api/admin/products/$id", $this->base(['super' => ['enabled' => false, 'blocks' => $this->blocks()]]))->assertOk();
         $this->assertFalse($this->getJson("/api/admin/products/$id")->json('product.super.enabled'));
         $slug = DB::table('products')->where('id', $id)->value('slug');
         $this->assertNull(\App\Http\Controllers\StoreProductController::data($slug)['super']);
-        $this->assertStringNotContainsString('FAQPage', $this->get("/p/$slug")->getContent());
 
         // بدون بلوكات = يُمسح، وطلب بدون حقل super لا يلمسه
         $this->postJson("/api/admin/products/$id", $this->base(['super' => ['enabled' => true, 'blocks' => $this->blocks()]]))->assertOk();

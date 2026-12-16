@@ -31,16 +31,6 @@ class DatabaseSeeder extends Seeder
         ['OM', 'عُمان', 'Oman', '968', 8, '^[79][0-9]{7}$', 'OMR'],
     ];
 
-    // [الدولة، الاسم، السعر، مجاني فوق، أقل أيام، أكثر أيام]
-    private const SHIPPING = [
-        ['KW', 'توصيل عادي', 1.5, 10, 1, 2],
-        ['KW', 'توصيل سريع (نفس اليوم)', 3, null, 0, 0],
-        ['SA', 'توصيل دولي', 4, 30, 3, 5],
-        ['AE', 'توصيل دولي', 4, 30, 3, 5],
-        ['QA', 'توصيل دولي', 4, 30, 3, 5],
-        ['OM', 'توصيل دولي', 4, 30, 3, 6],
-    ];
-
     // نفس الأقسام العشرين في الواجهة
     private const CATEGORIES = [
         ['smartphones', 'هواتف ذكية', 'Smartphones'],
@@ -93,15 +83,6 @@ class DatabaseSeeder extends Seeder
                     'code' => $code, 'name_ar' => $ar, 'name_en' => $en, 'dial_code' => $dial,
                     'phone_length' => $len, 'phone_pattern' => $pattern, 'currency_code' => $currency, 'sort_order' => $i + 1,
                 ]);
-            }
-
-            if (! DB::table('shipping_methods')->exists()) {
-                foreach (self::SHIPPING as $i => [$country, $name, $price, $free, $min, $max]) {
-                    DB::table('shipping_methods')->insert([
-                        'country_code' => $country, 'name_ar' => $name, 'price' => $price, 'free_over' => $free,
-                        'eta_min_days' => $min, 'eta_max_days' => $max, 'sort_order' => $i,
-                    ]);
-                }
             }
 
             foreach (self::CATEGORIES as $i => [$slug, $ar, $en]) {

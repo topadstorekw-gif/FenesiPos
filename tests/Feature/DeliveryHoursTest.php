@@ -9,7 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
-/** تنبيه خارج أوقات عمل التوصيل في السلة والدفع */
+/** أوقات عمل التوصيل: الحساب، settings/public، وإعدادات اللوحة (صفحات السلة والدفع حُذفت) */
 class DeliveryHoursTest extends TestCase
 {
     use RefreshDatabase;
@@ -38,15 +38,10 @@ class DeliveryHoursTest extends TestCase
         $this->assertSame('12:30 ص', DeliveryHours::label('00:30'));
     }
 
-    public function test_banner_on_cart_and_checkout_only_in_window(): void
+    public function test_public_settings_report_window(): void
     {
         Carbon::setTestNow($this->at('23:30'));
         CarbonImmutable::setTestNow($this->at('23:30'));
-        $cart = $this->get('/cart')->getContent();
-        $this->assertMatchesRegularExpression('~<div class="dh-notice" id="dhNotice"[^>]*data-active="1"[^>]*>~', $cart);
-        $this->assertStringNotContainsString('data-countries="KW" hidden', $cart);
-        $this->assertStringContainsString('خارج أوقات عمل التوصيل', $this->get('/checkout')->getContent());
-        $this->assertStringNotContainsString('dhNotice', $this->get('/track')->getContent());
         // تطبيق الجوال يقرأ الحالة من settings/public
         $this->getJson('/api/settings/public')->assertOk()->assertJsonPath('delivery_notice.active', true)
             ->assertJsonPath('delivery_notice.countries', ['KW'])->assertJsonPath('delivery_notice.flip_in', 14 * 3600 + 30 * 60);
@@ -58,12 +53,12 @@ class DeliveryHoursTest extends TestCase
 
         Carbon::setTestNow($this->at('16:00'));
         CarbonImmutable::setTestNow($this->at('16:00'));
-        $this->assertMatchesRegularExpression('~id="dhNotice"[^>]*data-active="0"[^>]*hidden>~', $this->get('/cart')->getContent());
+        $this->getJson('/api/settings/public')->assertOk()->assertJsonPath('delivery_notice.active', false);
         Carbon::setTestNow();
         CarbonImmutable::setTestNow();
     }
 
-    public function test_admin_saves_settings_and_page_follows(): void
+    public function test_admin_saves_settings(): void
     {
         $this->actingAs($this->admin(), 'admin');
         $base = $this->getJson('/api/admin/settings')->assertOk()->assertJsonPath('delivery_hours.from', '23:00')->json();
@@ -78,13 +73,11 @@ class DeliveryHoursTest extends TestCase
 
         Carbon::setTestNow($this->at('21:00'));
         CarbonImmutable::setTestNow($this->at('21:00'));
-        $cart = $this->get('/cart')->getContent();
-        $this->assertStringContainsString('التوصيل يبدأ الساعة 8:00 ص', $cart);
-        $this->assertStringContainsString('data-countries="SA" hidden', $cart);   // الكويت افتراضياً: يُظهره الجافاسكربت لعملاء السعودية
-        $this->assertStringNotContainsString('dhNotice', $this->get('/checkout')->getContent());   // متوقف في صفحة الدفع
+        $this->getJson('/api/admin/settings')->assertOk()->assertJsonPath('delivery_hours.from', '20:00')->assertJsonPath('delivery_hours.to', '08:00')
+            ->assertJsonPath('delivery_hours.show_checkout', false);
+        $this->getJson('/api/settings/public')->assertJsonPath('delivery_notice.active', true)->assertJsonPath('delivery_notice.countries', ['SA']);
 
-        $this->putJson('/api/admin/settings', $body(['enabled' => false, 'message' => '']))->assertOk();
-        $this->assertStringNotContainsString('dhNotice', $this->get('/cart')->getContent());
+        $this->putJson('/api/admin/settings', $body(['enabled' => false, 'message' => '']))->assertOk()->assertJsonPath('delivery_hours.enabled', false);
         Carbon::setTestNow();
         CarbonImmutable::setTestNow();
 

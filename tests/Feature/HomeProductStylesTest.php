@@ -7,7 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/** أقسام المنتجات في الرئيسية: شكل بطاقات المنتجات من لوحة التحكم (config.style) ويصل للمتجر في /api/home */
+/** أقسام المنتجات في الرئيسية: شكل بطاقات المنتجات من لوحة التحكم (config.style) — الحفظ والتحقق من اللوحة وتطبيق الإدارة (/api/home حُذف مع المتجر) */
 class HomeProductStylesTest extends TestCase
 {
     use RefreshDatabase;
@@ -21,7 +21,7 @@ class HomeProductStylesTest extends TestCase
 
         // قسم جديد بدون شكل = الكلاسيكي
         $sid = $this->postJson('/api/admin/home-sections', $base)->assertCreated()->assertJsonPath('section.style', 'classic')->json('section.id');
-        $row = fn () => collect($this->getJson('/api/home')->json('sections'))->firstWhere('id', $sid);
+        $row = fn () => collect($this->getJson('/api/admin/home-sections')->assertOk()->json('sections'))->firstWhere('id', $sid);
         $this->assertSame('classic', $row()['style']);
 
         $this->postJson("/api/admin/home-sections/$sid", $base + ['style' => 'neon'])->assertStatus(422)

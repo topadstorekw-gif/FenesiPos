@@ -8,12 +8,10 @@ use Tests\TestCase;
 class ExampleTest extends TestCase
 {
     /**
-     * A basic test example.
+     * النسخة نقطة بيع فقط: الرئيسية تحوّل الزائر لصفحة دخول لوحة التحكم.
      */
-    public function test_the_application_returns_a_successful_response(): void
+    public function test_home_redirects_to_admin_login(): void
     {
-        $response = $this->get('/');
-
-        $response->assertStatus(200);
+        $this->get('/')->assertRedirect('/admin');
     }
 }

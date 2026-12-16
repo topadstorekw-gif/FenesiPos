@@ -3,27 +3,6 @@
 use App\Http\Controllers\Admin\AuthController as AdminAuth;
 use App\Http\Controllers\Admin\BrandController as AdminBrands;
 use App\Http\Controllers\Admin\CategoryController as AdminCategories;
-use App\Http\Controllers\Admin\HomeSectionController as AdminHome;
-use App\Http\Controllers\AppDeviceController;
-use App\Http\Controllers\BioController;
-use App\Http\Controllers\CustomerAccountController as Account;
-use App\Http\Controllers\CustomerAuthController as CustomerAuth;
-use App\Http\Controllers\OrderActionsController;
-use App\Http\Controllers\OrderController;
-use App\Http\Controllers\ProductQuestionController;
-use App\Http\Controllers\OrderTrackController;
-use App\Http\Controllers\ShippingController;
-use App\Http\Controllers\StockAlertController;
-use App\Http\Controllers\StoreBrandController;
-use App\Http\Controllers\StoreCategoryController;
-use App\Http\Controllers\StoreCollectionController;
-use App\Http\Controllers\StoreDealsController;
-use App\Http\Controllers\StoreHomeController;
-use App\Http\Controllers\StorePageController;
-use App\Http\Controllers\StoreProductController;
-use App\Http\Controllers\StoreReviewController;
-use App\Http\Controllers\StoreSearchController;
-use App\Http\Controllers\TrackController;
 use App\Services\AdminGate;
 use App\Services\Settings;
 use App\Services\Site;
@@ -31,20 +10,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 /*
- * صفحات المتجر ملفات HTML ثابتة داخل public/ ويعرضها السيرفر مباشرة.
+ * النسخة نقطة بيع فقط: صفحات وواجهات المتجر للعملاء حُذفت، وبقيت لوحة التحكم وإيصالات نقطة البيع.
  * هنا فقط مسارات الـ API، وكلها داخل مجموعة web لتعمل الجلسات وحماية CSRF.
  */
 
-// الصفحة الرئيسية (لو كان index.php قبل index.html في إعدادات السيرفر)
-Route::get('/', [StoreHomeController::class, 'home']);
-
-// روابط بدون .html: /account /cart /checkout /admin /dashboard ... (والروابط القديمة .html تُحوَّل لها في .htaccess)
-Route::get('brands', [StoreHomeController::class, 'brands']);
-foreach (['account', 'cart', 'checkout', 'order', 'search', 'track'] as $page) {
-    Route::get($page, fn () => app(StoreHomeController::class)->private($page));
-}
-// صفحة Bio (روابط إنستغرام): بياناتها من لوحة التحكم ← الإعدادات ← صفحة Bio
-Route::get('links', [BioController::class, 'page']);
+// واجهة المتجر محذوفة (النسخة نقطة بيع فقط): الرئيسية تروح للوحة التحكم (StoreOff يحوّل غير الداخل لصفحة الدخول)
+Route::get('/', fn () => redirect('/dashboard'));
 // نقطة البيع والمخزون أصبحت داخل لوحة التحكم (#pos)، والرابط القديم يحوّل لها. الواجهات في routes/systempos.php
 Route::redirect('systempos', '/dashboard#pos/sell');
 // إيصال نقطة البيع (رابط سري من QR الإيصال أو واتساب)
@@ -54,26 +25,12 @@ Route::get('r/{key}/pdf', [\App\Http\Controllers\Systempos\ReceiptController::cl
 Route::get('po/{key}', [\App\Http\Controllers\Systempos\PurchaseController::class, 'shared'])->where('key', '[a-z0-9]{24}')->middleware('throttle:30,1,receipt');
 Route::get('dashboard', fn () => response()->file(public_path('dashboard.html'), ['Cache-Control' => 'no-cache', 'X-Robots-Tag' => 'noindex, nofollow']));
 
-// صفحة المنتج بوسوم SEO من الخادم، وخريطة الموقع وملف robots لمحركات البحث
-Route::get('p/{slug}', [StoreProductController::class, 'page'])->where('slug', '[^/]+');
-Route::get('c/{slug}', [StoreCategoryController::class, 'page'])->where('slug', '[^/]+');
-Route::get('b/{slug}', [StoreBrandController::class, 'page'])->where('slug', '[^/]+');
-Route::get('deals', [StoreDealsController::class, 'page']);
-Route::get('h/{section}/{card}', [StoreCollectionController::class, 'page'])->whereNumber(['section', 'card']);
-Route::get('page/{slug}', [StorePageController::class, 'page'])->where('slug', '[^/]+');
-// رابط قصير للمنتج برقمه (من السلة): يحوّل لصفحة المنتج
-Route::get('item/{id}', function (int $id) {
-    $slug = DB::table('products')->where('id', $id)->value('slug');
+// روابط بريد العملاء (يرسلها «العملاء» في اللوحة وتطبيق الإدارة — الأسماء مطلوبة لتوليد الرابط)
+Route::get('account/verify/{id}', [\App\Http\Controllers\CustomerAuthController::class, 'verify'])->whereNumber('id')->name('customer.verify');
+Route::get('account/reset/{id}', [\App\Http\Controllers\CustomerAuthController::class, 'resetLink'])->whereNumber('id')->name('customer.reset');
 
-    return $slug ? redirect('/p/'.rawurlencode($slug), 301) : redirect('/search');
-})->whereNumber('id');
-Route::get('sitemap.xml', [StoreProductController::class, 'sitemap']);
-Route::get('robots.txt', [StoreProductController::class, 'robots']);
-Route::get('feeds/google.xml', [StoreProductController::class, 'googleFeed'])->middleware('throttle:60,1,feed');
-
-// روابط البريد: تفعيل الحساب واستعادة كلمة المرور (روابط موقّعة)
-Route::get('account/verify/{id}', [CustomerAuth::class, 'verify'])->whereNumber('id')->name('customer.verify');
-Route::get('account/reset/{id}', [CustomerAuth::class, 'resetLink'])->whereNumber('id')->name('customer.reset');
+// المتجر متوقف: محركات البحث لا تفهرس شيئاً
+Route::get('robots.txt', fn () => response("User-agent: *\nDisallow: /\n", 200, ['Content-Type' => 'text/plain; charset=UTF-8']));
 
 Route::prefix('api')->group(function () {
 
@@ -109,96 +66,11 @@ Route::prefix('api')->group(function () {
     // is_admin: المدير المسجّل يرى المتجر حتى لو كان مغلقاً للزوار
     Route::get('settings/public', fn (Settings $settings) => $settings->public() + ['is_admin' => auth('admin')->check()]);
 
-    // ===== حسابات العملاء =====
-    Route::prefix('account')->group(function () {
-        Route::middleware('throttle:10,1')->group(function () {
-            Route::post('register', [CustomerAuth::class, 'register']);
-            Route::post('login', [CustomerAuth::class, 'login']);
-            Route::post('resend', [CustomerAuth::class, 'resend']);
-            Route::post('forgot', [CustomerAuth::class, 'forgot']);
-            Route::post('forgot-phone', [CustomerAuth::class, 'forgotPhone']);
-            Route::post('forgot-phone/verify', [CustomerAuth::class, 'verifyPhoneCode']);
-            Route::post('reset', [CustomerAuth::class, 'reset']);
-        });
-        Route::get('me', [CustomerAuth::class, 'me'])->middleware('customer.active');
-        Route::post('logout', [CustomerAuth::class, 'logout']);
-        Route::middleware(['auth:customer', 'customer.active'])->group(function () {
-            Route::put('profile', [Account::class, 'profile']);
-            Route::put('password', [Account::class, 'password']);
-            Route::delete('/', [Account::class, 'destroy']);
-            Route::get('addresses', [Account::class, 'addresses']);
-            Route::post('addresses', [Account::class, 'saveAddress']);
-            Route::put('addresses/{id}', [Account::class, 'saveAddress'])->whereNumber('id');
-            Route::post('addresses/{id}/default', [Account::class, 'defaultAddress'])->whereNumber('id');
-            Route::delete('addresses/{id}', [Account::class, 'deleteAddress'])->whereNumber('id');
-            Route::get('orders', [Account::class, 'orders']);
-            Route::get('orders/{number}', [Account::class, 'order']);
-        });
-    });
-
-    // حساب الشحن في صفحة الدفع (الكويت سعر ثابت، وباقي الدول بالوزن)
-    Route::post('shipping/quote', [ShippingController::class, 'quote'])->middleware('throttle:60,1,quote');
-
-    // الطلبات: إنشاء الطلب (تحقق كامل من المخزون والأسعار) وصفحة «تم الطلب» والفاتورة
-    Route::post('orders', [OrderController::class, 'store'])->middleware('throttle:10,1');
-    Route::get('orders/view', [OrderController::class, 'view'])->middleware('throttle:60,1,orderview');
-    Route::get('orders/invoice.pdf', [OrderController::class, 'invoicePdf'])->middleware('throttle:20,1,invoice');
-    // إلغاء الطلب وطلب الإرجاع/الاستبدال من العميل (بمفتاح رابط الطلب)
-    Route::get('orders/reasons', [OrderActionsController::class, 'reasons'])->middleware('throttle:60,1,orderreasons');
-    Route::post('orders/cancel', [OrderActionsController::class, 'cancel'])->middleware('throttle:10,1,ordercancel');
-    Route::post('orders/return', [OrderActionsController::class, 'return'])->middleware('throttle:10,1,orderreturn');
-    // الكوبونات والعروض: حساب الخصم في السلة وصفحة الدفع
-    Route::post('cart/discount', [\App\Http\Controllers\CartDiscountController::class, 'check'])->middleware('throttle:60,1,discount');
-    // تتبع الطلب (/track): رقم الطلب + الجوال/البريد، أو رمز تحقق على الجوال (واتساب) أو البريد
-    Route::prefix('track-order')->middleware('throttle:20,1,trackorder')->group(function () {
-        Route::post('lookup', [OrderTrackController::class, 'lookup']);
-        Route::post('send', [OrderTrackController::class, 'send']);
-        Route::post('verify', [OrderTrackController::class, 'verify']);
-    });
-
     // شجرة أقسام المتجر الظاهرة (نافذة الأقسام في كل الصفحات)
     Route::get('categories', fn () => ['categories' => AdminCategories::publicTree()]);
 
-    // الصفحة الرئيسية للمتجر: الأقسام بالترتيب ومنتجاتها
-    Route::get('home', fn () => AdminHome::publicData() + ['hero' => app(Settings::class)->get('hero'), 'slider' => app(\App\Services\HomeSlider::class)->publicData()]);
     // اسم المتجر وشعاره والفوتر لكل الصفحات
     Route::get('site', fn () => response()->json(Site::data())->header('Cache-Control', 'public, max-age=60'));
-
-    // البحث في المنتجات (البحث المباشر وصفحة النتائج)
-    Route::get('search', [StoreSearchController::class, 'search'])->middleware('throttle:120,1,search');
-    Route::get('products/{id}/blocks', [StoreProductController::class, 'blocks'])->whereNumber('id')->middleware('throttle:120,1,blocks');
-    Route::get('recommend', [StoreProductController::class, 'recommend'])->middleware('throttle:120,1,recommend');
-    Route::post('products/{id}/notify', [StockAlertController::class, 'store'])->whereNumber('id')->middleware('throttle:10,1');
-
-    // تتبع أحداث السلة (السلة في متصفح الزائر)
-    Route::post('track', [TrackController::class, 'store'])->middleware('throttle:120,1,track');
-
-    // تقييمات المنتجات: العرض للجميع، والإضافة والتعديل والحذف للعميل الذي اشترى المنتج
-    // تطبيق الجوال: إعدادات الإشعارات وتسجيل الجهاز
-    Route::get('app/config', [AppDeviceController::class, 'config'])->middleware('throttle:60,1,appcfg');
-    Route::post('app/devices', [AppDeviceController::class, 'register'])->middleware('throttle:30,1,appdev');
-    Route::post('app/cart', [AppDeviceController::class, 'cart'])->middleware('throttle:60,1,appcart');
-    Route::post('app/stock-alert', [AppDeviceController::class, 'stockAlert'])->middleware('throttle:20,1,appstock');
-    Route::post('app/favorites', [AppDeviceController::class, 'favorites'])->middleware('throttle:30,1,appfav');
-    Route::get('products/{id}/questions', [ProductQuestionController::class, 'index'])->whereNumber('id')->middleware('throttle:120,1,questions');
-    Route::post('products/{id}/questions', [ProductQuestionController::class, 'store'])->whereNumber('id')
-        ->middleware(['auth:customer', 'customer.active', 'throttle:10,1,askq']);
-    Route::get('products/{id}/reviews', [StoreReviewController::class, 'index'])->whereNumber('id')->middleware('throttle:120,1,reviews');
-    Route::middleware(['auth:customer', 'customer.active', 'throttle:10,1'])->group(function () {
-        Route::post('products/{id}/reviews', [StoreReviewController::class, 'store'])->whereNumber('id');
-        Route::put('reviews/{id}', [StoreReviewController::class, 'update'])->whereNumber('id');
-        Route::delete('reviews/{id}', [StoreReviewController::class, 'destroy'])->whereNumber('id');
-    });
-
-    // صفحة القسم: القسم وأقسامه الفرعية ومنتجاته
-    Route::get('categories/{slug}', [StoreCategoryController::class, 'json'])->where('slug', '[^/]+');
-    Route::get('brands/{slug}', [StoreBrandController::class, 'json'])->where('slug', '[^/]+');
-    Route::get('deals', [StoreDealsController::class, 'json']);
-    // «عرض المزيد» في بطاقة الأقسام (/h/{section}/{card}) — للتطبيق
-    Route::get('collections/{section}/{card}', [StoreCollectionController::class, 'json'])->whereNumber(['section', 'card']);
-
-    // بيانات منتج للعملاء
-    Route::get('products/{slug}', [StoreProductController::class, 'json'])->where('slug', '[^/]+');
 
     // العلامات التجارية الظاهرة (الصفحة الرئيسية وصفحة كل الشركات)
     Route::get('brands', fn () => ['brands' => AdminBrands::publicListWithCounts()]);
@@ -222,3 +94,6 @@ Route::get('{gate}', function (string $gate) {
         'Cache-Control' => 'no-store', 'X-Robots-Tag' => 'noindex, nofollow', 'Referrer-Policy' => 'no-referrer',
     ]);
 })->where('gate', '[a-z0-9][a-z0-9_-]{4,63}');
+
+// أي رابط قديم للمتجر (/p/… /c/… /cart …): StoreOff يحوّل المدير للوحة وغيره لصفحة الدخول
+Route::fallback(fn () => abort(404));

@@ -9,7 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/** فاتورة PDF: رابط العميل الخاص، طباعة المدير، ومرفق البريد */
+/** فاتورة PDF: طباعة المدير، ومرفق البريد والواتساب (رابط العميل العام حُذف مع المتجر) */
 class InvoicePdfTest extends TestCase
 {
     use RefreshDatabase;
@@ -50,18 +50,6 @@ class InvoicePdfTest extends TestCase
         $this->assertStringNotContainsString('.env', $html);   // صورة خارج المجلد العام لا تُضمَّن
     }
 
-    public function test_customer_link_requires_order_key(): void
-    {
-        $url = app(OrderController::class)->pdfUrl($this->order);
-        $this->get('/api/orders/invoice.pdf?n=482915&k=wrong')->assertNotFound();
-        $this->get('/api/orders/invoice.pdf?n=999999&k=x')->assertNotFound();
-        $r = $this->get($url)->assertOk();
-        $this->assertSame('application/pdf', $r->headers->get('Content-Type'));
-        $this->assertStringStartsWith('%PDF', $r->getContent());
-        $this->assertStringStartsWith('inline; filename="invoice-482915.pdf"', $r->headers->get('Content-Disposition'));
-        $this->assertStringStartsWith('attachment;', $this->get($url.'&download=1')->headers->get('Content-Disposition'));
-    }
-
     public function test_admin_print_requires_login(): void
     {
         $this->get('/api/admin/orders/'.$this->order->id.'/invoice.pdf')->assertStatus(401);
@@ -96,10 +84,6 @@ class InvoicePdfTest extends TestCase
             $staff = Admin::create(['name' => 'S', 'email' => 's2@x.com', 'password' => bcrypt('x12345678'), 'role' => 'staff', 'is_active' => true]);
             $r = $this->actingAs($staff, 'admin')->get('/api/admin/orders/'.$this->order->id.'/invoice.pdf')->assertStatus(500);
             $this->assertStringContainsString('Tajawal-Regular.ttf', $r->getContent());
-            auth('admin')->logout();
-            $r = $this->get(app(OrderController::class)->pdfUrl($this->order))->assertStatus(500);
-            $this->assertStringContainsString('مشكلة مؤقتة', $r->getContent());
-            $this->assertStringNotContainsString('Tajawal', $r->getContent());
         } finally {
             rename($fonts.'.bak', $fonts);
         }

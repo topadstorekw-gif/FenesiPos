@@ -7,7 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/** صفوف أسفل صفحة المنتج: شكل بطاقات المنتجات لكل صف (blocks[].style) ويصل للمتجر في /api/products/{id}/blocks */
+/** صفوف أسفل صفحة المنتج: شكل بطاقات المنتجات لكل صف (blocks[].style) — الحفظ والتحقق من اللوحة وتطبيق الإدارة (/api/products/{id}/blocks حُذف مع المتجر) */
 class ProductPageStylesTest extends TestCase
 {
     use RefreshDatabase;
@@ -20,10 +20,10 @@ class ProductPageStylesTest extends TestCase
             $ids[] = $id = DB::table('products')->insertGetId(['slug' => $s, 'name_ar' => 'منتج '.$s, 'is_visible' => true, 'created_at' => now(), 'updated_at' => now()]);
             DB::table('product_variants')->insert(['product_id' => $id, 'sku' => $s, 'price' => 5, 'stock_qty' => 3, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
         }
-        $blocks = fn () => collect($this->getJson("/api/products/{$ids[0]}/blocks")->json('blocks'));
+        $blocks = fn () => collect($this->getJson('/api/admin/product-page')->assertOk()->json('blocks'));
 
-        // الافتراضي: كلاسيكي
-        $this->assertSame('classic', $blocks()->first()['style']);
+        // الافتراضي: بدون شكل محفوظ = كلاسيكي
+        $this->assertSame('classic', $blocks()->first()['style'] ?? 'classic');
 
         $row = ['id' => 'newx', 'type' => 'new_arrivals', 'title' => 'جديد', 'layout' => 'scroll', 'limit' => 6, 'enabled' => true];
         $this->putJson('/api/admin/product-page', ['blocks' => [$row + ['style' => 'neon']]])->assertStatus(422)

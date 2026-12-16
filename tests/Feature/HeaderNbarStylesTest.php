@@ -7,7 +7,7 @@ use App\Services\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** شكل الهيدر والشريط السفلي (لوحة التحكم ← واجهة المتجر ← إعدادات أخرى): appearance.header_style / nbar_style، والخادم يضيف hd-<style> و nb-<style> */
+/** شكل الهيدر والشريط السفلي (لوحة التحكم ← واجهة المتجر ← إعدادات أخرى): appearance.header_style / nbar_style (حفظ وتحقق اللوحة؛ صفحات المتجر حُذفت) */
 class HeaderNbarStylesTest extends TestCase
 {
     use RefreshDatabase;
@@ -18,10 +18,6 @@ class HeaderNbarStylesTest extends TestCase
         $this->assertCount(7, Site::HEADER_STYLES);
         $this->assertCount(7, Site::NBAR_STYLES);
         $this->getJson('/api/admin/appearance')->assertOk()->assertJsonPath('appearance.header_style', 'classic')->assertJsonPath('appearance.nbar_style', 'classic');
-        $home = $this->get('/')->getContent();
-        $this->assertStringContainsString('<header class="site-header" id="top">', $home);
-        $this->assertStringContainsString('<nav class="nbar" ', $home);
-
         $this->putJson('/api/admin/appearance', ['header_style' => 'bad'])->assertStatus(422)->assertJsonPath('error.fields.header_style.0', 'شكل الهيدر غير معروف.');
         $this->putJson('/api/admin/appearance', ['nbar_style' => 'bad'])->assertStatus(422)->assertJsonPath('error.fields.nbar_style.0', 'شكل الشريط السفلي غير معروف.');
         $this->putJson('/api/admin/appearance', ['product_style' => 'card'])->assertOk();
@@ -31,28 +27,15 @@ class HeaderNbarStylesTest extends TestCase
         $this->putJson('/api/admin/appearance', ['nbar_style' => 'center'])->assertOk()
             ->assertJsonPath('appearance.header_style', 'float')->assertJsonPath('appearance.nbar_style', 'center');
 
-        foreach (['/', '/cart', '/track'] as $url) {
-            $html = $this->get($url)->getContent();
-            $this->assertStringContainsString('<header class="site-header hd-float"', $html, $url);
-            $this->assertStringContainsString('<nav class="nbar nb-center"', $html, $url);
-        }
-
         // شكل نافذة الأقسام
         $this->assertCount(7, Site::DRAWER_STYLES);
-        $this->assertStringContainsString('<aside class="drawer" ', $this->get('/')->getContent());
         $this->putJson('/api/admin/appearance', ['drawer_style' => 'bad'])->assertStatus(422)->assertJsonPath('error.fields.drawer_style.0', 'شكل نافذة الأقسام غير معروف.');
         $this->putJson('/api/admin/appearance', ['drawer_style' => 'chips'])->assertOk()->assertJsonPath('appearance.drawer_style', 'chips')->assertJsonPath('appearance.nbar_style', 'center');
-        foreach (['/', '/cart', '/search'] as $url) {
-            $this->assertStringContainsString('<aside class="drawer dr-chips" ', $this->get($url)->getContent(), $url);
-        }
-        $this->putJson('/api/admin/appearance', ['drawer_style' => 'classic'])->assertOk();
-        $this->assertStringNotContainsString('dr-chips', $this->get('/')->getContent());
+        $this->putJson('/api/admin/appearance', ['drawer_style' => 'classic'])->assertOk()->assertJsonPath('appearance.drawer_style', 'classic');
 
-        // تغيير مفتاح آخر يبقيهما، والرجوع للأصلي يزيل الكلاس
+        // تغيير مفتاح آخر يبقيهما، والرجوع للأصلي يُحفظ
         $this->putJson('/api/admin/appearance', ['old_price' => false])->assertOk()->assertJsonPath('appearance.nbar_style', 'center');
-        $this->putJson('/api/admin/appearance', ['header_style' => 'classic', 'nbar_style' => 'classic'])->assertOk();
-        $home = $this->get('/')->getContent();
-        $this->assertStringNotContainsString('hd-', $home);
-        $this->assertStringNotContainsString('nb-center', $home);
+        $this->putJson('/api/admin/appearance', ['header_style' => 'classic', 'nbar_style' => 'classic'])->assertOk()
+            ->assertJsonPath('appearance.header_style', 'classic')->assertJsonPath('appearance.nbar_style', 'classic');
     }
 }

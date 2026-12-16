@@ -7,7 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/** بوكس العروض في الصفحة الرئيسية: الإضافة من «واجهة المتجر»، اللون، والمنتجات المخفّضة تلقائياً */
+/** بوكس العروض في الصفحة الرئيسية: الإضافة والتعديل والترتيب والحذف من اللوحة/تطبيق الإدارة (عرضه للعملاء حُذف) */
 class HomeDealsTest extends TestCase
 {
     use RefreshDatabase;
@@ -44,27 +44,14 @@ class HomeDealsTest extends TestCase
             ->assertJsonPath('section.bg', '#ec6b2c')->assertJsonPath('section.products', 3)->assertJsonPath('section.deletable', true);
         $id = $r->json('section.id');
 
-        $deals = collect($this->getJson('/api/home')->assertOk()->json('sections'))->firstWhere('type', 'deals');
-        $this->assertSame(['big-off', 'small-off', 'out-off'], array_column($deals['products'], 'slug'));
-        $this->assertSame('#ec6b2c', $deals['bg']);
-        $this->assertSame('/deals', $deals['link']);
 
         // التعديل: لون + عنوان + بدون رابط + عدد
         $this->postJson("/api/admin/home-sections/$id", ['title' => 'عروض الأسبوع', 'bg' => '#232F3E', 'item_limit' => 2, 'show_link' => false])
             ->assertOk()->assertJsonPath('section.bg', '#232f3e')->assertJsonPath('section.title', 'عروض الأسبوع');
-        $deals = collect($this->getJson('/api/home')->json('sections'))->firstWhere('type', 'deals');
-        $this->assertSame(['big-off', 'small-off'], array_column($deals['products'], 'slug'));
-        $this->assertNull($deals['link']);
-        $this->assertSame('عروض الأسبوع', $deals['title']);
 
         // الترتيب: لأعلى الصفحة
         $this->postJson("/api/admin/home-sections/$id/move", ['dir' => 'top'])->assertOk()->assertJsonPath('sections.0.id', $id);
-        $this->assertSame('deals', $this->getJson('/api/home')->json('sections.0.type'));
-
-        // بدون منتجات مخفّضة: لا يظهر
-        DB::table('product_variants')->update(['compare_at_price' => null]);
-        \Illuminate\Support\Facades\Cache::flush();
-        $this->assertNull(collect($this->getJson('/api/home')->json('sections'))->firstWhere('type', 'deals'));
+        $this->getJson('/api/admin/home-sections')->assertOk()->assertJsonPath('sections.0.type', 'deals')->assertJsonPath('sections.0.bg', '#232f3e');
 
         // الحذف
         $this->deleteJson("/api/admin/home-sections/$id")->assertOk();

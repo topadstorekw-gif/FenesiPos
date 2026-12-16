@@ -3,13 +3,12 @@
 namespace App\Http\Middleware;
 
 use App\Services\AdminGate;
-use App\Services\DevLocks;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * واجهة المتجر متوقفة بالكامل (المطوّر قفل «site» — النسخة نقطة بيع فقط):
+ * واجهة المتجر متوقفة دائماً (النسخة نقطة بيع فقط، وملفات المتجر حُذفت):
  * كل صفحات المتجر وواجهاته العامة تتوقف للجميع، ويبقى فقط:
  * لوحة التحكم وصفحة الدخول وواجهات الإدارة، إيصالات نقطة البيع /r/ وأوامر الشراء /po/، وفحص السيرفر.
  * صفحة المتجر ← المدير المسجّل يروح للوحة، وغيره لصفحة الدخول /admin (أو «غير موجودة» إذا الرابط سري).
@@ -21,7 +20,7 @@ class StoreOff
 
     public function handle(Request $request, Closure $next): Response
     {
-        if (! DevLocks::siteOff() || $this->allowed($request)) {
+        if ($this->allowed($request)) {
             return $next($request);
         }
         $path = trim($request->path(), '/');

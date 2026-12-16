@@ -23,36 +23,29 @@ class OrderOriginTest extends TestCase
         parent::setUp();
         DB::table('currencies')->insertOrIgnore(['code' => 'KWD', 'name_ar' => 'دينار', 'rate_per_kwd' => 1, 'symbol' => 'د.ك', 'decimals' => 3]);
         DB::table('countries')->insertOrIgnore(['code' => 'KW', 'name_ar' => 'الكويت', 'name_en' => 'Kuwait', 'dial_code' => '965', 'phone_length' => 8, 'phone_pattern' => '^[4569]\\d{7}$', 'currency_code' => 'KWD']);
-        DB::table('coupons')->delete();
     }
 
-    private function product(): int
+    /**
+     * طلب متجر/تطبيق كما كان يحفظه POST /api/orders مع OrderOrigin::capture (حُذف مع المتجر): أعمدة source/channel/client_ip/client_meta مباشرة.
+     */
+    private function order(string $source, string $channel, ?string $ip, array $meta): object
     {
-        $id = DB::table('products')->insertGetId(['slug' => 'p1', 'name_ar' => 'سماعة', 'is_visible' => true, 'created_at' => now(), 'updated_at' => now()]);
-        DB::table('product_variants')->insert(['product_id' => $id, 'sku' => 'S1', 'price' => 10, 'stock_qty' => 50, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $id = DB::table('orders')->insertGetId([
+            'order_number' => (string) random_int(100000, 999999), 'status' => 'new', 'payment_status' => 'pending', 'payment_method' => 'cod', 'currency_code' => 'KWD',
+            'subtotal' => 10, 'discount' => 0, 'shipping_fee' => 2, 'total' => 12,
+            'customer_name' => 'سالم علي', 'customer_email' => 'buyer@x.com', 'customer_phone' => '+96551234567', 'shipping_country' => 'KW',
+            'shipping_address' => json_encode(['country_name' => 'الكويت'], JSON_UNESCAPED_UNICODE),
+            'source' => $source, 'channel' => $channel, 'client_ip' => $ip, 'client_meta' => json_encode($meta, JSON_UNESCAPED_UNICODE),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('order_items')->insert(['order_id' => $id, 'name_ar' => 'سماعة', 'sku' => 'S1', 'unit_price' => 10, 'qty' => 1, 'line_total' => 10]);
 
-        return $id;
-    }
-
-    private function body(int $pid): array
-    {
-        return [
-            'token' => 'tok-'.bin2hex(random_bytes(8)), 'items' => [['id' => "db-{$pid}", 'qty' => 1, 'price' => 10]],
-            'country' => 'KW', 'delivery' => 'standard', 'payment' => 'cod', 'expected_total' => 12,
-            'name' => 'سالم علي', 'phone' => '+96551234567', 'email' => 'buyer@x.com', 'governorate' => 'العاصمة', 'area' => 'الشامية',
-            'block' => '1', 'street' => '2', 'house' => '3',
-        ];
+        return DB::table('orders')->find($id);
     }
 
     private function admin(string $role): Admin
     {
         return Admin::create(['name' => 'A', 'email' => "{$role}@x.com", 'password' => bcrypt('x12345678'), 'role' => $role, 'is_active' => true]);
-    }
-
-    /** قيمة الكوكي بعد فك تشفير Laravel */
-    private function plain($cookie): string
-    {
-        return \Illuminate\Cookie\CookieValuePrefix::remove(decrypt($cookie->getValue(), false));
     }
 
     public function test_user_agent_and_channels(): void
@@ -70,22 +63,13 @@ class OrderOriginTest extends TestCase
         }
     }
 
-    public function test_web_order_keeps_source_ip_and_device(): void
+    public function test_web_order_origin_in_admin(): void
     {
-        $pid = $this->product();
-        // دخل من إعلان تيك توك ثم تصفّح المتجر داخلياً ثم طلب
-        $r = $this->withHeaders(['User-Agent' => self::ANDROID])->get('/?utm_source=tiktok&utm_medium=paid&utm_campaign=winter');
-        $cookie = collect($r->headers->getCookies())->first(fn ($c) => $c->getName() === TrafficSource::COOKIE);
-        $this->assertNotNull($cookie, 'لم تُحفظ كوكي المصدر');
-        $this->assertSame('tiktok', json_decode($this->plain($cookie), true)['ch']);
-        $this->withCredentials()->withCookie(TrafficSource::COOKIE, $this->plain($cookie))
-            ->withHeaders(['User-Agent' => self::ANDROID, 'Referer' => 'http://localhost/checkout', 'Accept-Language' => 'ar-KW,ar;q=0.9'])
-            ->withServerVariables(['REMOTE_ADDR' => '93.184.216.34'])
-            ->postJson('/api/orders', $this->body($pid))->assertCreated();
-        $o = DB::table('orders')->latest('id')->first();
-        $this->assertSame('tiktok', $o->channel);
-        $this->assertSame('93.184.216.34', $o->client_ip);
-        $this->assertSame('web', $o->source);
+        // طلب قديم من الموقع: دخل من إعلان تيك توك (utm) بجوال أندرويد
+        $o = $this->order('web', 'tiktok', '93.184.216.34', [
+            'platform' => 'web', 'ua' => self::ANDROID, 'lang' => 'ar-KW,ar;q=0.9', 'device' => UserAgent::parse(self::ANDROID),
+            'source' => ['ch' => 'tiktok', 'utm' => ['source' => 'tiktok', 'medium' => 'paid', 'campaign' => 'winter']],
+        ]);
 
         // صفحة الطلب في اللوحة: المالك يرى كل التفاصيل
         $this->actingAs($this->admin('owner'), 'admin');
@@ -110,30 +94,9 @@ class OrderOriginTest extends TestCase
         $this->assertArrayNotHasKey('ua', $s);
     }
 
-    public function test_referrer_instagram_inapp_and_direct(): void
-    {
-        $pid = $this->product();
-        // من بحث جوجل
-        $r = $this->withHeaders(['Referer' => 'https://www.google.com/', 'User-Agent' => self::WIN])->get('/');
-        $c = collect($r->headers->getCookies())->first(fn ($c) => $c->getName() === TrafficSource::COOKIE);
-        $this->assertSame('google', json_decode($this->plain($c), true)['ch']);
-
-        // متصفح إنستغرام الداخلي بدون Referer
-        $this->flushHeaders()->withHeaders(['User-Agent' => self::IPHONE_IG])->postJson('/api/orders', $this->body($pid))->assertCreated();
-        $this->assertSame('instagram', DB::table('orders')->latest('id')->value('channel'));
-
-        // بدون أي معلومات = دخول مباشر
-        $this->flushHeaders()->withHeaders(['User-Agent' => self::WIN])->postJson('/api/orders', $this->body($pid))->assertCreated();
-        $this->assertSame('direct', DB::table('orders')->latest('id')->value('channel'));
-    }
-
     public function test_app_order_platform(): void
     {
-        $pid = $this->product();
-        $this->withHeaders(['X-App-Platform' => 'ios', 'X-App-Version' => '0.11.0', 'X-Device-Model' => 'iPhone15,2', 'User-Agent' => 'Dart/3.5 (dart:io)'])
-            ->postJson('/api/orders', $this->body($pid))->assertCreated();
-        $o = DB::table('orders')->latest('id')->first();
-        $this->assertSame(['ios', 'app'], [$o->source, $o->channel]);
+        $o = $this->order('ios', 'app', '1.2.3.4', ['platform' => 'ios', 'ua' => 'Dart/3.5 (dart:io)', 'app' => ['version' => '0.11.0', 'model' => 'iPhone15,2']]);
         $this->actingAs($this->admin('owner'), 'admin');
         $this->getJson("/api/admin/orders/{$o->id}")->assertJsonPath('order.origin.platform_label', 'تطبيق آيفون')
             ->assertJsonPath('order.origin.app.version', '0.11.0')->assertJsonPath('order.origin.app.model', 'iPhone15,2');

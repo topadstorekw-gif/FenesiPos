@@ -9,7 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/** شحن الطلب: طريقة الشحن (مندوب أو شركة) + رقم التتبع ورابطه في اللوحة وصفحة الطلب والتتبع والفاتورة والبريد */
+/** شحن الطلب: طريقة الشحن (مندوب أو شركة) + رقم التتبع ورابطه في اللوحة والفاتورة والبريد */
 class ShipmentTest extends TestCase
 {
     use RefreshDatabase;
@@ -69,15 +69,11 @@ class ShipmentTest extends TestCase
         // أرامكس
         $this->putJson("$base/shipment", ['shipment' => ['carrier' => 'aramex', 'number' => '4471234567']])->assertOk();
 
-        // العميل: صفحة الطلب (صفحة «تم الطلب بنجاح») والتتبع والفاتورة
-        $o = DB::table('orders')->find($o->id);
-        $k = OrderController::key($o);
-        $this->getJson("/api/orders/view?n={$o->order_number}&k={$k}")->assertOk()
+        // اللوحة تقرأ الشحنة المحفوظة، والفاتورة
+        $this->getJson($base)->assertOk()
             ->assertJsonPath('order.shipment.carrier_name', 'أرامكس')->assertJsonPath('order.shipment.tracking_number', '4471234567')
             ->assertJsonPath('order.shipment.tracking_url', 'https://www.aramex.com/track/results?mode=0&ShipmentNumber=4471234567');
-        auth('admin')->logout();
-        $this->postJson('/api/track-order/lookup', ['order' => $o->order_number, 'contact' => '51234567'])->assertOk()
-            ->assertJsonPath('orders.0.shipment.tracking_number', '4471234567');
+        $o = DB::table('orders')->find($o->id);
         $html = InvoicePdf::html(app(OrderController::class)->present($o));
         $this->assertStringContainsString('4471234567', $html);
         $this->assertStringContainsString('أرامكس', $html);
@@ -88,7 +84,6 @@ class ShipmentTest extends TestCase
         $this->assertStringContainsString('ShipmentNumber=4471234567', $mail);
 
         // حذف معلومات الشحن
-        $this->actingAs(Admin::first(), 'admin');
         $this->putJson("$base/shipment", ['shipment' => null])->assertOk()->assertJsonPath('order.shipment', null);
     }
 

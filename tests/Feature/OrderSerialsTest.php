@@ -11,7 +11,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/** طلبات المتجر: IMEI / السيريال لكل منتج + الضمان (صفحة الطلب، الفاتورة PDF) + مدة الضمان في صفحة المنتج */
+/** طلبات المتجر: IMEI / السيريال لكل منتج + الضمان (اللوحة، الفاتورة PDF) + مدة الضمان في صفحة المنتج */
 class OrderSerialsTest extends TestCase
 {
     use RefreshDatabase;
@@ -21,7 +21,6 @@ class OrderSerialsTest extends TestCase
         parent::setUp();
         DB::table('currencies')->insertOrIgnore(['code' => 'KWD', 'name_ar' => 'دينار', 'rate_per_kwd' => 1, 'symbol' => 'د.ك', 'decimals' => 3]);
         DB::table('countries')->insertOrIgnore(['code' => 'KW', 'name_ar' => 'الكويت', 'name_en' => 'Kuwait', 'dial_code' => '965', 'phone_length' => 8, 'phone_pattern' => '^[4569]\\d{7}$', 'currency_code' => 'KWD']);
-        DB::table('coupons')->delete();
     }
 
     public function test_order_imei_and_warranty(): void
@@ -32,15 +31,18 @@ class OrderSerialsTest extends TestCase
         // صفحة المنتج: مدة الضمان
         $this->assertSame(12, StoreProductController::data('phone1')['warranty_months']);
 
-        $this->postJson('/api/orders', [
-            'token' => 'tok-'.bin2hex(random_bytes(8)), 'items' => [['id' => "db-{$pid}", 'qty' => 2, 'price' => 10]],
-            'country' => 'KW', 'delivery' => 'standard', 'payment' => 'cod', 'expected_total' => 22,
-            'name' => 'سالم علي', 'phone' => '+96551234567', 'email' => 'buyer@x.com', 'governorate' => 'العاصمة', 'area' => 'الشامية',
-            'block' => '1', 'street' => '2', 'house' => '3',
-        ])->assertCreated();
-        $o = DB::table('orders')->latest('id')->first();
+        // طلب متجر قديم كما حفظه POST /api/orders (حُذف مع المتجر): مدة ضمان المنتج وقت الطلب على البند
+        $vid = (int) DB::table('product_variants')->where('product_id', $pid)->value('id');
+        $oid = DB::table('orders')->insertGetId([
+            'order_number' => (string) random_int(100000, 999999), 'status' => 'new', 'payment_status' => 'pending', 'payment_method' => 'cod', 'currency_code' => 'KWD',
+            'subtotal' => 20, 'discount' => 0, 'shipping_fee' => 2, 'total' => 22,
+            'customer_name' => 'سالم علي', 'customer_email' => 'buyer@x.com', 'customer_phone' => '+96551234567', 'shipping_country' => 'KW',
+            'shipping_address' => json_encode(['country_name' => 'الكويت'], JSON_UNESCAPED_UNICODE), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('order_items')->insert(['order_id' => $oid, 'product_id' => $pid, 'variant_id' => $vid, 'name_ar' => 'جوال', 'sku' => 'J1',
+            'unit_price' => 10, 'qty' => 2, 'line_total' => 20, 'warranty_months' => 12]);
+        $o = DB::table('orders')->find($oid);
         $item = DB::table('order_items')->where('order_id', $o->id)->first();
-        $this->assertSame(12, (int) $item->warranty_months);   // مدة الضمان وقت الطلب
 
         // تغيير مدة ضمان المنتج لاحقاً لا يغيّر الطلب
         DB::table('products')->where('id', $pid)->update(['warranty_months' => 3]);
@@ -63,17 +65,15 @@ class OrderSerialsTest extends TestCase
         // تعديل الطلب من اللوحة يحافظ على IMEI والضمان
         $owner = Admin::create(['name' => 'O', 'email' => 'owner@x.com', 'password' => bcrypt('x12345678'), 'role' => 'owner', 'is_active' => true]);
         $this->actingAs($owner, 'admin');
-        $vid = (int) DB::table('product_variants')->where('product_id', $pid)->value('id');
         $this->postJson($base, ['name' => 'سالم علي', 'phone' => '+96551234567', 'country' => 'KW', 'area' => 'الشامية', 'block' => '1', 'street' => '2', 'building' => '3', 'shipping_fee' => 2, 'payment_status' => 'pending',
             'items' => [['product_id' => $pid, 'variant_id' => $vid, 'name' => 'جوال', 'price' => 10, 'qty' => 2]]])->assertOk();
         $it = DB::table('order_items')->where('order_id', $o->id)->first();
         $this->assertSame(['356000111', '356000222'], json_decode($it->serials, true));
         $this->assertSame(12, (int) $it->warranty_months);
 
-        // العميل: صفحة الطلب والفاتورة PDF
+        // اللوحة والفاتورة PDF
         $o = DB::table('orders')->find($o->id);
-        $k = OrderController::key($o);
-        $this->getJson("/api/orders/view?n={$o->order_number}&k={$k}")->assertOk()
+        $this->getJson($base)->assertOk()
             ->assertJsonPath('order.items.0.serials', ['356000111', '356000222'])->assertJsonPath('order.items.0.warranty_until', $until);
         $html = InvoicePdf::html(app(OrderController::class)->present($o));
         $this->assertStringContainsString('356000222', $html);

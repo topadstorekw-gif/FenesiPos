@@ -40,14 +40,6 @@ Artisan::command('backup:auto {--force}', function () {
 })->purpose('Daily automatic backup (server copy + encrypted data copy by email)');
 \Illuminate\Support\Facades\Schedule::command('backup:auto')->hourly();
 
-// الوضع الليلي للمتجر: يولّد css/dark.css و css/links-dark.css من style.css و links.css (بعد أي تعديل عليهما)
-Artisan::command('store:dark-css', function () {
-    foreach (\App\Support\DarkCss::all() as $file => $css) {
-        file_put_contents(public_path($file), $css);
-        $this->info($file.': '.strlen($css).' bytes');
-    }
-})->purpose('Build the store dark mode CSS from style.css and links.css');
-
 // حساب المطوّر (مالك + صفحة «المطوّر» لقفل أقسام اللوحة) — من Terminal السيرفر فقط:
 //   cd /www/wwwroot/<الدومين>/fenesipos-app && php artisan fenesipos:developer <اسم الدخول> --email=<بريدك>
 // يسأل عن كلمة المرور (لا تُكتب في الأمر). إذا كان الحساب موجوداً يحدّث كلمة مروره ويجعله مطوّراً.
