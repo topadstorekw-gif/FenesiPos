@@ -18,6 +18,8 @@
   window.DevLocked = key => !(window.AdminMe && window.AdminMe.developer) && window.DevLocks.includes(key);
   function closeSide() { $('side').classList.remove('open'); $('shade').classList.remove('on'); document.documentElement.classList.remove('side-open'); }
   function view(v, el) {
+    // صفحات مخفية بطلب المالك (SEO)
+    if (v === 'seo') { v = 'home'; el = null; }
     if (window.DevLocked(v) || (v === 'developer' && window.AdminMe && !window.AdminMe.developer)) { v = 'home'; el = document.querySelector('.nav[data-v="home"]'); }
     document.querySelectorAll('.view').forEach(s => { s.hidden = s.id !== v; });
     document.querySelectorAll('.nav').forEach(n => n.classList.toggle('on', el && el.classList.contains('nav') ? n === el : (v !== 'soon' && n.dataset.v === v && !n.dataset.go)));

@@ -61,7 +61,7 @@
     <button class="nav" data-v="settings" data-go="shippingCard"><svg viewBox="0 0 24 24"><path d="M2 7h12v9H2zM14 10h4l3 3v3h-7z"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/></svg>الشحن والدول</button>
     <button class="nav" data-v="payments"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19"/></svg>بوابات الدفع</button>
     <button class="nav" data-v="pages"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>الصفحات والفوتر</button>
-    <button class="nav" data-v="seo"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8M8 11l1.8 1.8L13 9"/></svg>SEO ومحركات البحث</button>
+    <button class="nav ui-off" data-v="seo"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8M8 11l1.8 1.8L13 9"/></svg>SEO ومحركات البحث</button>
     <button class="nav" data-v="notifications"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>الإشعارات</button>
     <button class="nav" data-v="backups" id="navBackups" hidden><svg viewBox="0 0 24 24"><path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Z"/><path d="M4 7v5c0 1.7 3.6 3 8 3s8-1.3 8-3V7"/><path d="M4 12v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5"/></svg>النسخ الاحتياطي</button>
     <button class="nav" data-v="changelog"><svg viewBox="0 0 24 24"><path d="M12 8v4l3 2"/><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4v4h4"/></svg>التحديثات</button>
@@ -350,11 +350,11 @@
               <select class="fi" id="pBrand" aria-label="العلامة"><option value="">كل العلامات</option></select>
               <select class="fi" id="pStatus" aria-label="الظهور"><option value="">الكل</option><option value="visible">ظاهر</option><option value="hidden">مخفي</option></select>
               <select class="fi" id="pStock" aria-label="المخزون"><option value="">كل المخزون</option><option value="low">مخزون منخفض</option><option value="out">نفد</option></select>
-              <select class="fi" id="pSeo" aria-label="وصف البحث"><option value="">كل الأوصاف</option><option value="no_desc">بدون وصف بحث</option></select>
+              <select class="fi ui-off" id="pSeo" aria-label="وصف البحث"><option value="">كل الأوصاف</option><option value="no_desc">بدون وصف بحث</option></select>
               <select class="fi" id="pPos" aria-label="نقطة البيع" hidden><option value="">كل الأنواع</option><option value="pos_only">للمحل فقط</option><option value="hidden_dash">مخفي من اللوحة</option><option value="service">خدمات</option><option value="no_barcode">بدون باركود</option><option value="has_cost">فيها تكلفة</option><option value="no_cost">بدون تكلفة</option></select>
               </div>
             </div>
-            <div class="pseo-warn" id="pSeoWarn" hidden></div>
+            <div class="pseo-warn ui-off" id="pSeoWarn" hidden></div>
             <div class="cat-bar">
               <label class="cat-all-chk"><input type="checkbox" id="pAll"> <span id="pAllLbl">تحديد الكل في الصفحة</span></label>
               <p class="cat-sum" id="pSum"></p>
@@ -1911,7 +1911,7 @@
                 <div class="fld"><label for="pgCol">مكانها في الفوتر</label><select class="fi" id="pgCol"></select></div>
                 <div class="fld"><label for="pgSlug">الرابط</label><div class="pg-slug"><span dir="ltr">/page/</span><input class="fi ltr" id="pgSlug" maxlength="120" placeholder="about-us"></div><small class="hint" id="pgSlugHint"></small><small class="ferr" data-err="slug"></small></div>
               </div>
-              <div class="card">
+              <div class="card ui-off">
                 <h3>Google (SEO)</h3>
                 <div class="fld"><label for="pgMetaT">العنوان في جوجل <span class="opt">(اختياري)</span></label><input class="fi" id="pgMetaT" maxlength="70"><small class="ferr" data-err="meta_title"></small></div>
                 <div class="fld"><label for="pgMetaD">الوصف في جوجل <span class="opt">(اختياري)</span></label><textarea class="fi" id="pgMetaD" rows="3" maxlength="170"></textarea><small class="ferr" data-err="meta_description"></small></div>
@@ -2602,7 +2602,7 @@
                 <small class="ferr"></small>
               </div>
             </div>
-                        <details class="seo-box" id="brSeo">
+                        <details class="seo-box ui-off" id="brSeo">
               <summary>🔍 تحسين الظهور في جوجل (SEO) <span class="opt">اختياري</span></summary>
               <div class="seo-prev" aria-label="معاينة نتيجة جوجل"><small class="seo-prev-url" dir="ltr"></small><b class="seo-prev-t"></b><p class="seo-prev-d"></p></div>
               <div class="fld"><label for="brMetaT">العنوان في جوجل <span class="seo-n" data-for="brMetaT"></span></label><input class="fi" id="brMetaT" name="meta_title" maxlength="70" placeholder="يُستخدم الاسم إذا تركته فارغاً"><small class="ferr" data-err="meta_title"></small></div>
@@ -2882,7 +2882,7 @@
                 <small class="ferr"></small>
               </div>
             </div>
-            <details class="seo-box" id="catSeo">
+            <details class="seo-box ui-off" id="catSeo">
               <summary>🔍 تحسين الظهور في جوجل (SEO) <span class="opt">اختياري</span></summary>
               <div class="fld"><label for="catAbout">نص تعريفي بالقسم <span class="opt">(اختياري، مهم لجوجل)</span></label>
                 <textarea class="fi" id="catAbout" name="description" rows="4" maxlength="3000" placeholder="فقرة أو فقرتان عن القسم: ماذا يحتوي، ولماذا تشتري منه. يظهر أسفل صفحة القسم."></textarea>

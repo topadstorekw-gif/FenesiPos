@@ -2199,4 +2199,4 @@ a.tr-who:hover, a.tr-ip:hover { text-decoration: underline; }
 .nav-dev { color: #7c3aed; }
 .cl-last-h { margin: 18px 2px 10px; font-size: 16px; }
 /* محرر المنتج المختصر (طلب المالك): الحقول المخفية تبقى قيمها محفوظة للمنتجات القديمة */
-.pe-off { display: none !important; }
+.pe-off, .ui-off { display: none !important; }   /* ui-off: أقسام مخفية بطلب المالك (كل ما يخص SEO) */
