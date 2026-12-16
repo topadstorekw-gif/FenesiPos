@@ -12,7 +12,7 @@
   }).catch(() => {});
 
   // ===== التنقل بين الصفحات =====
-  const TITLES = { home: 'الرئيسية', orders: 'الطلبات', products: 'المنتجات', categories: 'الأقسام', customers: 'العملاء', reviews: 'التقييمات', questions: 'أسئلة المنتجات', returns: 'الإرجاع والاستبدال', appmanage: 'التطبيق: تحكم وإحصاءات', coupons: 'الكوبونات والعروض', tracking: 'تتبع نشاط العملاء', payments: 'بوابات الدفع', notifications: 'الإشعارات', apppush: 'إشعارات التطبيق', backups: 'النسخ الاحتياطي', pages: 'الصفحات والفوتر', seo: 'SEO ومحركات البحث', storefront: 'واجهة المتجر', brands: 'العلامات التجارية', media: 'الوسائط', bio: 'صفحة Bio', changelog: 'التحديثات', settings: 'الإعدادات', pos: 'نقطة البيع', developer: 'المطوّر' };
+  const TITLES = { home: 'الرئيسية', orders: 'الطلبات', products: 'المنتجات', categories: 'الأقسام', customers: 'العملاء', reviews: 'التقييمات', questions: 'أسئلة المنتجات', returns: 'الإرجاع والاستبدال', appmanage: 'التطبيق: تحكم وإحصاءات', coupons: 'الكوبونات والعروض', tracking: 'تتبع نشاط العملاء', payments: 'بوابات الدفع', notifications: 'الإشعارات', apppush: 'إشعارات التطبيق', backups: 'النسخ الاحتياطي', brands: 'العلامات التجارية', media: 'الوسائط', changelog: 'التحديثات', settings: 'الإعدادات', pos: 'نقطة البيع', developer: 'المطوّر' };
   // أقسام قفلها المطوّر (من admin/auth/me ‏locks): تختفي للجميع عدا حساب المطوّر — DevLocked('orders') أو DevLocked('pos:sales')
   window.DevLocks = [];
   window.DevLocked = key => !(window.AdminMe && window.AdminMe.developer) && window.DevLocks.includes(key);
@@ -21,7 +21,7 @@
     // حساب الكاشير: نقطة البيع فقط
     if (window.AdminMe && window.AdminMe.role === 'cashier' && v !== 'pos') { location.hash = 'pos/sell'; return; }
     // صفحات مخفية بطلب المالك (SEO)
-    if (v === 'seo') { v = 'home'; el = null; }
+    if (!document.getElementById(v)) { v = 'home'; el = null; }   // صفحة غير موجودة (مثل تصميم المتجر المحذوف) ← الرئيسية
     if (window.DevLocked(v) || (v === 'developer' && window.AdminMe && !window.AdminMe.developer)) { v = 'home'; el = document.querySelector('.nav[data-v="home"]'); }
     document.querySelectorAll('.view').forEach(s => { s.hidden = s.id !== v; });
     document.querySelectorAll('.nav').forEach(n => n.classList.toggle('on', el && el.classList.contains('nav') ? n === el : (v !== 'soon' && n.dataset.v === v && !n.dataset.go)));
