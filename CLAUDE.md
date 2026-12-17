@@ -1,8 +1,8 @@
 # ملاحظات المشروع
 
-- المتجر الرئيسي (الإنتاج): **https://topadstore.com** (سيرفر aaPanel + OpenLiteSpeed + PHP 8.3).
-  الدومين القديم new.topadstore.com لم يعد مستخدماً.
-- مسار الموقع على السيرفر: /www/wwwroot/topadstore.com وفيه fenesipos-app/ و public_html/ بجانب بعض.
+- ⛔ **قاعدة ثابتة من المالك (17 ديسمبر): لا تتدخل في أي شيء يخص topadstore** — لا topadstore.com ولا سيرفره ولا مستودعاته ولا ملفاته،
+  لا قراءة ولا فحص ولا تعديل ولا رفع. هذا المستودع (FenesiPos) فقط (اسم حساب GitHub ‏topadstorekw-gif مجرد مالك المستودع).
+- متجر FenesiPos الفعلي (الإنتاج): **https://fenesiphone.store** (لوحة التحكم /dashboard، رقم النسخة في /version.txt).
 - التحديثات تُبنى بـ ./build.sh وتُرفع كـ zip، ثم «تحديث الآن» من لوحة التحكم لتشغيل الـ migrations.
 - لا يوجد دومين مكتوب داخل الكود؛ الروابط تأتي من APP_URL في fenesipos-app/.env.
 
