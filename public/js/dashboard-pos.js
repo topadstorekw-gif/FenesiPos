@@ -72,6 +72,7 @@
   }
   // رسالة الخطأ مع زر تحديث الصفحة
   function failBox(e) {
+    verAt = 0; checkVersion();
     const msg = e.message === 'RELOAD' ? 'تعذّر تحميل نقطة البيع (انقطع الإنترنت أو تحدّث المتجر قبل قليل).' : e.message;
     $('pzView').innerHTML = `<div class="empty"><p>${String(msg).replace(/</g, '&lt;')}</p><button type="button" class="btn" onclick="location.reload()">تحديث الصفحة</button></div>`;
   }
@@ -99,6 +100,31 @@
     }
   }
   window.addEventListener('hashchange', show);
+  // ===== تنبيه «نسخة جديدة» (17 ديسمبر) =====
+  // صفحة مفتوحة من قبل «حدّث المتجر» تبقى شغّالة بالملفات القديمة (كان يطلع خطأ reading 'start' القديم):
+  // نقارن رقم نسخة هذه الصفحة برقم public/version.txt على السيرفر، ولو اختلف نُظهر شريط «تحديث الصفحة».
+  const myVer = (ver || '').replace(/^v=/, '');
+  let verBar = null, verAt = 0;
+  async function checkVersion() {
+    if (!/^\d{6,}$/.test(myVer) || verBar || Date.now() - verAt < 60000) return;
+    verAt = Date.now();
+    try {
+      const r = await fetch('/version.txt?t=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' });
+      const live = r.ok ? (await r.text()).trim() : '';
+      if (!/^\d{6,}$/.test(live) || live === myVer) return;
+      verBar = document.createElement('div');
+      verBar.className = 'ver-bar'; verBar.setAttribute('role', 'status');
+      verBar.innerHTML = '<span>🔄 في نسخة جديدة من النظام. حدّث الصفحة عشان تشتغل بآخر نسخة.</span><button type="button" class="btn">تحديث الصفحة</button>';
+      verBar.querySelector('button').onclick = () => location.reload();
+      document.body.appendChild(verBar);
+    } catch (e) { /* بدون إنترنت: نحاول لاحقاً */ }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
+  window.addEventListener('focus', checkVersion);
+  window.addEventListener('hashchange', checkVersion);
+  setInterval(checkVersion, 10 * 60 * 1000);
+  setTimeout(checkVersion, 5000);
+
   // عند الانتقال لصفحة أخرى في اللوحة: إغلاق وضع ملء الشاشة
   document.addEventListener('dash:view', e => {
     if (e.detail === 'pos') return;
