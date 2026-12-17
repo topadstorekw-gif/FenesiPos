@@ -1115,3 +1115,11 @@ html.pz-full { overflow: hidden; }
 
 /* الجوال: الفاتورة تملأ الشاشة (بدون مساحة فاضية تحتها) */
 @media (max-width: 699px) { .pz .sell.show-cart .sell-r { flex: 1; } }
+/* الجوال والتابلت: أزرار الفواتير أكبر وبعيدة عن أزرار الشريط العلوي (كان اللمس على «+» يضغط «سعر» أو «شاشة العميل») */
+@media (max-width: 899px) {
+  .pz .sell-r { padding-top: 18px; }
+  .pz .itabs { gap: 8px; padding-bottom: 2px; }
+  .pz .itab { height: 44px; padding: 0 16px; font-size: 14px; border-radius: 12px; touch-action: manipulation; }
+  .pz .itab.add { width: 52px; font-size: 22px; }
+  #pos .pz-head .btn, #pos .pz-head .ic { touch-action: manipulation; }
+}
