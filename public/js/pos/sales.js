@@ -62,15 +62,17 @@
       const [cls, lbl] = invState(x);
       const who = x.customer || 'عميل نقدي';
       const meths = (x.methods.length ? x.methods : x.due > 0 ? ['credit'] : []).map(m => `<span class="inv-pay ${m === 'cod' ? 'inv-cod' : ''}">${PAY_IC[m] || ''} ${esc(methodName(m))}</span>`).join('');
-      return `<div class="inv-row"><label class="inv-ck" title="تحديد"><input type="checkbox" data-ck="${x.id}" ${allSel || sel.has(x.id) ? 'checked' : ''}></label><button class="inv-card ${cls}" data-go="sale/${x.id}">
+      // صف مختصر واحد لكل فاتورة (طلب المالك 17 ديسمبر): الاسم والمنتجات | الوقت والقطع والكاشير والدفع | الحالة | المبلغ والربح
+      return `<div class="inv-row"><label class="inv-ck" title="تحديد"><input type="checkbox" data-ck="${x.id}" ${allSel || sel.has(x.id) ? 'checked' : ''}></label><button class="inv-card cmp ${cls}" data-go="sale/${x.id}">
         <span class="inv-av ${x.customer ? '' : 'anon'}">${x.customer ? esc(initials(x.customer)) : X.inv}</span>
         <span class="inv-main">
           <span class="inv-top"><b class="inv-who">${esc(who)}</b><span class="inv-no" dir="ltr">${esc(x.number || '—')}</span></span>
           <span class="inv-items">${x.items.length ? x.items.map(esc).join('، ') + (x.lines > x.items.length ? ` <em>+${int(x.lines - x.items.length)}</em>` : '') : '—'}</span>
           ${window.PosSnHits ? PosSnHits(x.hits) : ''}
-          <span class="inv-meta"><span>🕒 ${kwTime(x.at)}</span><span>${int(x.count)} قطعة</span>${x.who ? `<span>👤 ${esc(x.who)}</span>` : ''}${meths}</span>
         </span>
-        <span class="inv-end"><b>${money(x.total)}</b><small>د.ك</small><span class="inv-st ${cls}">${lbl}</span>${'profit' in x && x.status === 'completed' ? `<span class="inv-pf ${x.profit < 0 ? 'neg' : ''}">ربح ${money(x.profit)}</span>` : ''}</span>
+        <span class="inv-meta"><span class="inv-no-m" dir="ltr">${esc(x.number || '')}</span><span><i class="inv-ic">🕒 </i>${kwTime(x.at)}</span><span class="inv-qty">${int(x.count)} قطعة</span>${x.who ? `<span class="inv-cs">👤 ${esc(x.who)}</span>` : ''}${meths}</span>
+        <span class="inv-st ${cls}">${lbl}</span>
+        <span class="inv-end"><b>${money(x.total)} <small>د.ك</small></b>${'profit' in x && x.status === 'completed' ? `<span class="inv-pf ${x.profit < 0 ? 'neg' : ''}">ربح ${money(x.profit)}</span>` : ''}</span>
       </button></div>`;
     };
     function sumBox(m) {
