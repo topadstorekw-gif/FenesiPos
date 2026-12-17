@@ -1,0 +1,41 @@
+{
+  "name": "fenesa-desktop",
+  "productName": "Fenesa",
+  "version": "1.0.0",
+  "description": "فينيسا — برنامج نقطة البيع ولوحة التحكم للويندوز (طباعة مباشرة للإيصالات والملصقات)",
+  "main": "src/main.js",
+  "author": "Fenesa",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.fenesa.desktop",
+    "productName": "Fenesa",
+    "copyright": "Fenesa",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["src/**/*", "package.json"],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "build/icon.ico",
+      "artifactName": "Fenesa-Setup-${version}.exe"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "فينيسا",
+      "uninstallDisplayName": "فينيسا",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "runAfterFinish": true
+    }
+  }
+}

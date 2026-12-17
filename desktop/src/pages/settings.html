@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>إعدادات فينيسا</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main class="wrap">
+  <header class="hd">
+    <img src="../icon.png" alt="" width="56" height="56">
+    <div>
+      <h1 id="ttl">إعدادات البرنامج والطابعات</h1>
+      <p class="muted" id="sub">اختر الطابعة لكل نوع، والطباعة تصير مباشرة بدون نافذة.</p>
+    </div>
+  </header>
+
+  <section class="card">
+    <h2>رابط لوحة التحكم</h2>
+    <p class="muted">الرابط اللي تدخل منه لوحة التحكم في المتصفح (لو عندك رابط دخول سري اكتبه هنا).</p>
+    <input id="url" type="url" dir="ltr" placeholder="https://fenesiphone.store/dashboard" autocomplete="off">
+  </section>
+
+  <section class="card">
+    <h2>الطابعات <button type="button" class="lnk" id="reload">تحديث القائمة</button></h2>
+    <div class="pr" data-k="receipt">
+      <div class="pr-h"><b>🧾 إيصال البيع (80 ملم)</b><label class="sw"><input type="checkbox" data-silent checked><span>طباعة مباشرة</span></label></div>
+      <div class="pr-r"><select data-name></select><button type="button" class="btn ghost" data-test>طباعة تجربة</button></div>
+    </div>
+    <div class="pr" data-k="a4">
+      <div class="pr-h"><b>📄 فاتورة A4</b><label class="sw"><input type="checkbox" data-silent checked><span>طباعة مباشرة</span></label></div>
+      <div class="pr-r"><select data-name></select><button type="button" class="btn ghost" data-test>طباعة تجربة</button></div>
+    </div>
+    <div class="pr" data-k="label">
+      <div class="pr-h"><b>🏷 ملصقات الباركود</b><label class="sw"><input type="checkbox" data-silent checked><span>طباعة مباشرة</span></label></div>
+      <div class="pr-r"><select data-name></select><button type="button" class="btn ghost" data-test>طباعة تجربة</button></div>
+    </div>
+    <p class="muted small">«بدون طباعة مباشرة» = تظهر نافذة الطباعة العادية لتختار بنفسك. اضغط «حفظ» قبل «طباعة تجربة».</p>
+  </section>
+
+  <section class="card">
+    <h2>عند التشغيل</h2>
+    <label class="sw"><input type="checkbox" id="fullscreen"><span>يفتح بملء الشاشة</span></label>
+    <label class="sw"><input type="checkbox" id="autostart"><span>يشتغل تلقائياً مع تشغيل الكمبيوتر</span></label>
+  </section>
+
+  <div class="bar">
+    <span id="msg" class="msg"></span>
+    <button type="button" class="btn" id="save">حفظ</button>
+  </div>
+  <p class="muted small c" id="ver"></p>
+</main>
+<script src="settings.js"></script>
+</body>
+</html>

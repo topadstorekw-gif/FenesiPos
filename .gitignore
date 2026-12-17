@@ -30,3 +30,7 @@ Thumbs.db
 # الصور المرفوعة من لوحة التحكم (تبقى على السيرفر فقط)
 /public/uploads/*
 !/public/uploads/.htaccess
+
+# برنامج الويندوز (desktop/) — المكتبات وملفات البناء لا تُرفع
+/desktop/node_modules
+/desktop/dist

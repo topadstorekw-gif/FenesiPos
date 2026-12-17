@@ -1,0 +1,63 @@
+# بناء برنامج الويندوز «فينيسا» (desktop/، Electron) — ملف التثبيت Fenesa-Setup-<الإصدار>.exe
+# يشتغل يدوياً من تبويب Actions، أو عند تغيير desktop/ في main.
+# النسخة توضع في Artifacts وفي Release بالوسم desktop-latest (منفصل تماماً عن store-latest الخاص بتحديث المتجر).
+name: Build Windows app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+
+concurrency:
+  group: desktop-build
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Build installer
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --win nsis --x64 --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fenesa-windows
+          path: desktop/dist/*.exe
+          retention-days: 30
+
+      - name: Publish release desktop-latest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          VER=$(node -p "require('./package.json').version")
+          EXE=$(ls dist/*.exe | head -1)
+          cp "$EXE" dist/Fenesa-Setup.exe
+          if gh release view desktop-latest >/dev/null 2>&1; then
+            gh release upload desktop-latest "$EXE" dist/Fenesa-Setup.exe --clobber
+            gh release edit desktop-latest --title "فينيسا للويندوز $VER" --notes "برنامج الويندوز — الإصدار $VER" --latest=false
+          else
+            gh release create desktop-latest "$EXE" dist/Fenesa-Setup.exe --title "فينيسا للويندوز $VER" --notes "برنامج الويندوز — الإصدار $VER" --latest=false
+          fi

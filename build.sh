@@ -12,7 +12,7 @@ rsync -a ./ dist/fenesipos-app/ \
   --exclude 'storage/framework/views/*.php' --exclude 'storage/framework/cache/data/*' \
   --exclude 'storage/installed.lock' --exclude 'storage/app/backups/*' --exclude build.sh --exclude INSTALL.md --exclude phpunit.xml \
   --exclude package.json --exclude vite.config.js --exclude resources/css --exclude resources/js \
-  --exclude docs --exclude CLAUDE.md --exclude cloudai.md --exclude README.md --exclude '*.png' --exclude .github --exclude .editorconfig --exclude .gitattributes --exclude .gitignore
+  --exclude docs --exclude /desktop --exclude CLAUDE.md --exclude cloudai.md --exclude README.md --exclude '*.png' --exclude .github --exclude .editorconfig --exclude .gitattributes --exclude .gitignore
 rsync -a public/ dist/public_html/ --exclude 'uploads/*/'
 
 # رقم إصدار لملفات CSS و JS حتى يحمّل المتصفح النسخة الجديدة بعد كل تحديث

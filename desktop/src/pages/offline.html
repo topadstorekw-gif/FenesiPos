@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>لا يوجد اتصال</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main class="wrap off">
+  <div class="ic">📡</div>
+  <h1>تعذّر فتح لوحة التحكم</h1>
+  <p class="muted">تأكد من اتصال الإنترنت ثم اضغط «إعادة المحاولة». سنحاول تلقائياً كل 15 ثانية.</p>
+  <p><button type="button" class="btn" id="retry">إعادة المحاولة</button></p>
+  <p><button type="button" class="lnk" id="set">تغيير الرابط أو الطابعات</button></p>
+  <p class="muted small" id="err" dir="ltr"></p>
+</main>
+<script src="offline.js"></script>
+</body>
+</html>
