@@ -1123,3 +1123,10 @@ html.pz-full { overflow: hidden; }
   .pz .itab.add { width: 52px; font-size: 22px; }
   #pos .pz-head .btn, #pos .pz-head .ic { touch-action: manipulation; }
 }
+/* الشريط العلوي في الجوال: مسافة أوضح بين الأزرار وحجم لمس 44 */
+@media (max-width: 699px) {
+  #pos .pz-head { gap: 8px; }
+  #pos .pz-head .tools { gap: 8px; }
+  #pos .pz-head .ic, #pos .pz-head .tools .btn { min-width: 44px; min-height: 44px; }
+}
+@media (max-width: 420px) { #pos .pz-head .tools .btn span { display: none; } #pos .pz-head .tools .btn { padding: 0 10px; } }

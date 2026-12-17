@@ -74,7 +74,9 @@
     else if (e.key === '?' && !typing) { e.preventDefault(); help(); }
   });
   const fb = document.getElementById('pzFind'); if (fb) fb.onclick = () => globalSearch();
-  const ff = document.getElementById('pzFull'); if (ff) ff.onclick = toggleFull;
+  const ff = document.getElementById('pzFull');
+  // الآيفون لا يدعم ملء الشاشة للصفحات: الزر يُخفى بدل ما يكون بدون فائدة بجانب زر «لمس كبير»
+  if (ff) { ff.onclick = toggleFull; if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) ff.hidden = true; }
 
   // ===== شاشة العميل (43): نافذة ثانية (شاشة/تابلت مقابل العميل) تعرض الفاتورة الحالية مباشرة =====
   const ch = 'BroadcastChannel' in window ? new BroadcastChannel('pos-display') : null;

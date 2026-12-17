@@ -13,7 +13,7 @@
     tagp: icon('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>'),
     lock: icon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
     list: icon('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'),
-    big: icon('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
+    big: icon('<path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4.5A6.5 6.5 0 0 1 11.5 21h-.6a6 6 0 0 1-4.5-2L3.6 15.6a1.6 1.6 0 0 1 2.3-2.2L9 16"/>'),
     wa: icon('<path d="M3 21l1.6-4.6A8.5 8.5 0 1 1 8 19.6z"/>'),
     pct: icon('<path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>'),
     check: icon('<path d="m5 12 5 5L20 7"/>'),
@@ -235,9 +235,11 @@
     $('[data-cust]', v).onclick = () => customerSheet();
     $('[data-pay]', v).onclick = () => paySheet();
     $('[data-bar]', v).onclick = () => $('.sell', v).classList.toggle('show-cart');
-    topBtn(`${X.tagp}<span>سعر</span>`, () => priceCheck());
-    if (P.openDisplay) topBtn(P.X8.tv, () => P.openDisplay()).title = 'شاشة العميل (Alt+D)';
-    topBtn(`${X.big}`, () => { T.prefs.big = !document.documentElement.classList.contains('big-touch'); savePrefs(); document.documentElement.classList.toggle('big-touch', T.prefs.big); }).title = 'لمس كبير';
+    topBtn(`${X.tagp}<span>سعر</span>`, () => priceCheck()).setAttribute('aria-label', 'فحص السعر');
+    // شاشة العميل نافذة ثانية لشاشة مقابل العميل — للكمبيوتر والتابلت فقط (على الجوال كانت تنفتح بالغلط)
+    if (P.openDisplay && matchMedia('(min-width: 700px)').matches) { const d = topBtn(P.X8.tv, () => P.openDisplay()); d.title = 'شاشة العميل (Alt+D)'; d.setAttribute('aria-label', 'شاشة العميل'); }
+    const bigB = topBtn(`${X.big}`, () => { T.prefs.big = !document.documentElement.classList.contains('big-touch'); savePrefs(); document.documentElement.classList.toggle('big-touch', T.prefs.big); });
+    bigB.title = 'لمس كبير (تكبير الأزرار)'; bigB.setAttribute('aria-label', 'لمس كبير');
     if (T.pin?.required || S.pinUser) topBtn(`${X.lock}<span>${esc(S.pinUser?.name || 'قفل')}</span>`, () => lockNow());
     // اختصارات لوحة المفاتيح
     keys = e => {
