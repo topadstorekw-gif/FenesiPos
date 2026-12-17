@@ -1112,3 +1112,6 @@ html.pz-full { overflow: hidden; }
   .pz .sd-d3 .sell-r, .pz .sd-d3.show-cart .sell-r { margin: 14px; border: 0; border-radius: 24px; box-shadow: 0 10px 30px rgba(124, 45, 18, .10); padding: 16px; }
   .pz .sell.sd-d3 { background: color-mix(in srgb, #f97316 5%, var(--card)); }
 }
+
+/* الجوال: الفاتورة تملأ الشاشة (بدون مساحة فاضية تحتها) */
+@media (max-width: 699px) { .pz .sell.show-cart .sell-r { flex: 1; } }

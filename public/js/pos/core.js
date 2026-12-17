@@ -105,7 +105,7 @@
       if (!stack.length) { $('#pzShade').hidden = true; document.documentElement.classList.remove('sheet-open'); }
       onClose && onClose();
     }
-    $('[data-x]', el).onclick = close;
+    $$('[data-x]', el).forEach(x => { x.onclick = close; });   // زر X في الأعلى + زر «إغلاق/تم/تخطي» في الأسفل
     setTimeout(() => { const f = $('input:not([type=checkbox]):not([type=file]),select,textarea', b); if (f && matchMedia('(min-width: 700px)').matches) f.focus(); }, 60);
     return s;
   }
