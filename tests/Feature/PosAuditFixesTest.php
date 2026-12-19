@@ -100,6 +100,10 @@ class PosAuditFixesTest extends TestCase
         $this->assertSame($a, $this->sell($v, 1, 5)->json('error.message'));
         $this->sell($v, 1, 5, ['X-POS-Approve' => '0000'])->assertForbidden();
         $ok = $this->sell($v, 1, 5, ['X-POS-Approve' => '9999'])->assertCreated()->json('sale.id');
+        // إلغاء الفاتورة: رمز المشرف
+        $this->postJson(self::API."/sales/$ok/void", ['reason' => 'غلط بالفاتورة'])->assertForbidden()->assertJsonPath('error.code', 'approval_required');
+        $vd = $this->sell($v, 1, 9)->assertCreated()->json('sale.id');
+        $this->postJson(self::API."/sales/$vd/void", ['reason' => 'غلط بالفاتورة'], ['X-POS-Approve' => '9999'])->assertOk();
         // المرتجع يحتاج مشرف
         $item = DB::table('pos_sale_items')->where('sale_id', $ok)->value('id');
         $this->postJson(self::API."/sales/$ok/return", ['items' => [['item_id' => $item, 'qty' => 1]], 'method' => 'cash'])->assertForbidden()->assertJsonPath('error.code', 'approval_required');

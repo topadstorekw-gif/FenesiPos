@@ -305,10 +305,13 @@ class SaleController extends Base
         return response()->json(['sale' => Sales::present($id, $this->seesCost($request))]);
     }
 
-    /** POST systempos/sales/{id}/void {reason} — للمشرف/المدير (164) */
+    /** POST systempos/sales/{id}/void {reason} — للمشرف/المدير، أو الكاشير برمز مشرف (X-POS-Approve) (164) */
     public function void(Request $request, int $id): JsonResponse
     {
-        $this->supervisor($request) || abort(403, 'إلغاء الفاتورة يحتاج مشرف أو مدير.');
+        // الكاشير: يطلب رمز مشرف/مدير (الرأس X-POS-Approve ← نافذة «موافقة المشرف» في الواجهة)
+        if (! $this->supervisor($request)) {
+            return response()->json(['error' => ['message' => 'إلغاء الفاتورة يحتاج رمز المشرف.', 'code' => 'approval_required']], 403);
+        }
         $d = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:300']], ['reason.*' => 'اكتب سبب الإلغاء.']);
         Sales::void($id, $d['reason'], $this->ctx($request));
 

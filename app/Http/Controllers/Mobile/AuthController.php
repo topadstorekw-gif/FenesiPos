@@ -231,7 +231,7 @@ class AuthController extends Controller
             'pages' => $cashier ? ['sell', 'sales', 'customers', 'search'] : ['sell', 'sales', 'customers', 'search', 'expenses', 'used', 'purchases', 'suppliers', 'serials', 'stock', 'settings', 'cashiers', 'reports'],
             'can' => [
                 'see_cost' => false,          // حساب الكاشير لا يرى التكلفة ولا الأرباح (Base::seesCost)
-                'void' => $sup,               // إلغاء الفاتورة: مشرف/مدير (SaleController::void)
+                'void' => $sup,               // إلغاء الفاتورة: مشرف/مدير، والكاشير برمز مشرف (403 approval_required ← X-POS-Approve)
                 'override' => $sup,           // الخصم الكبير والبيع بأقل من التكلفة
                 // المرتجع: المشرف/المدير، أو الكاشير إذا سمح المالك (pin.cashier_returns)؛ وإلا يحتاج رمز مشرف (الرأس X-POS-Approve)
                 'returns' => $sup || (bool) (\App\Services\Systempos\PosConfig::get()['pin']['cashier_returns'] ?? false),
