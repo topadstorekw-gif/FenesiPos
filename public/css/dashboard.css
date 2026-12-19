@@ -2218,7 +2218,10 @@ a.tr-who:hover, a.tr-ip:hover { text-decoration: underline; }
 .g2.g2-one { grid-template-columns: minmax(0, 1fr); }
 /* حساب الكاشير: نقطة البيع فقط (البيع، فواتير المحل، عملاء المحل) */
 .cashier-acct .side > .nav, .cashier-acct .side > .sep, .cashier-acct .srch, .cashier-acct .vis, .cashier-acct .top .ic:not(#burger):not(#themeBtn), .cashier-acct .pos-btn, .cashier-acct #sysBar { display: none !important; }
-.cashier-acct #posSub .nav:not([data-pos="sell"]):not([data-pos="sales"]):not([data-pos="customers"]) { display: none !important; }
+/* صفحات نقطة البيع تظهر حسب boot.can (buildNav يضع hidden)، وصفحات اللوحة حسب صلاحيات الكاشير (perm-*) */
+.cashier-acct.perm-view_orders .side > .nav[data-v="orders"], .cashier-acct.perm-manage_orders .side > .nav[data-v="orders"],
+.cashier-acct.perm-products .side > .nav[data-v="products"], .cashier-acct.perm-products .side > .nav[data-v="categories"],
+.cashier-acct.perm-products .side > .nav[data-v="brands"] { display: flex !important; }
 .cashier-acct #posSub { border-block: 0; }
 
 /* ===== تصميم الواجهة 2: أيقونات نقطة البيع (html.ui-pos، dashboard-launcher.js) ===== */

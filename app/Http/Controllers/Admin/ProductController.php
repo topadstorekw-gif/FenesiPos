@@ -576,6 +576,11 @@ class ProductController extends Controller
 
     private function seesCost(Request $request): bool
     {
+        // كاشير نقطة البيع (بالرمز أو بحسابه) بصلاحية المنتجات: التكلفة حسب see_cost
+        if (\App\Support\Has::table('pos_users') && ($u = \App\Services\Systempos\PosPerms::user($request))) {
+            return \App\Services\Systempos\PosPerms::has($u, 'see_cost');
+        }
+
         return in_array($request->user('admin')?->role, ['owner', 'manager'], true);
     }
 

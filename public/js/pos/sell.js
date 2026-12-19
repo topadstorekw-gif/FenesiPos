@@ -743,8 +743,8 @@
         lockEl.remove(); lockEl = null; document.documentElement.classList.remove('locked');
         document.removeEventListener('keydown', kb);
         toast('أهلاً ' + r.user.name, 'ok');
-        // تبدّل نوع المستخدم (كاشير ↔ مدير) على جهاز المالك: نعيد تحميل اللوحة بالقائمة المناسبة
-        if (window.AdminMe?.role !== 'cashier' && (r.user.role !== 'manager') !== document.documentElement.classList.contains('cashier-acct')) { setTimeout(() => location.reload(), 400); return; }
+        // كاشير جديد على جهاز المالك: نعيد تحميل اللوحة بقائمته وصلاحياته (boot و me)
+        if (window.AdminMe?.role !== 'cashier') { setTimeout(() => location.reload(), 400); return; }
         P.buildNav(); P.route();
         armIdle(r.idle_minutes);
       } catch (e) { pin = ''; paint(); $('.pin-err', lockEl).textContent = e.message; lockEl.querySelector('.pin-box').classList.add('shake'); setTimeout(() => lockEl?.querySelector('.pin-box').classList.remove('shake'), 400); }
@@ -789,7 +789,7 @@
       if (st.user) { S.pinUser = st.user; if (!st.account) armIdle(st.idle_minutes); }   // حساب الكاشير الخاص: بدون قفل PIN
       else if (S.pinToken) { S.pinToken = null; try { localStorage.removeItem('pos-pin'); } catch (e) {} }
       if (st.required && !st.user) lock();
-      if (S.pinUser?.role === 'cashier' && !P.current()) history.replaceState(null, '', '#pos/sell');
+      if (S.pinUser && S.pinUser.role !== 'manager' && !P.current()) history.replaceState(null, '', '#pos/sell');
     } catch (e) { /* قبل التحديث */ }
   });
   // اسم الجهاز (لكل كاشير وورديته)

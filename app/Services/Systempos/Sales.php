@@ -229,7 +229,7 @@ class Sales
         }
         // الكاشير (بدون مشرف): خصم حتى cashier_discount_pct% فقط، وممنوع البيع بأقل من التكلفة مهما كان الإعداد.
         // نفس الرسالة للحالتين ولا تُذكر التكلفة (لا يعرف الكاشير سعر الشراء من الرفض)
-        if (! ($ctx['supervisor'] ?? false)) {
+        if (! ($ctx['can']['discount'] ?? ($ctx['supervisor'] ?? false))) {
             $listAll = array_sum(array_map(fn ($l) => $l['list_price'] * $l['qty'], $lines));
             $off = $listAll - ($subtotal - $discount);
             $max = (float) ($cfg['pin']['cashier_discount_pct'] ?? 10);
@@ -657,7 +657,7 @@ class Sales
             // المرتجع يُخصم من أرباح شهر الفاتورة نفسها: الفاتورة في شهر مقفل = لا مرتجع
             $saleDay = $s->completed_at ? \Illuminate\Support\Carbon::parse($s->completed_at, 'UTC')->setTimezone('Asia/Kuwait')->toDateString() : null;
             (PosConfig::locked(now('Asia/Kuwait')->toDateString()) || PosConfig::locked($saleDay)) && abort(422, 'هذه الفترة مقفلة (قفل الشهر).');
-            if (! ($ctx['supervisor'] ?? false) && ! (PosConfig::get()['pin']['cashier_returns'] ?? false)) {
+            if (! ($ctx['can']['returns'] ?? (($ctx['supervisor'] ?? false) || (PosConfig::get()['pin']['cashier_returns'] ?? false)))) {
                 throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json(['error' => [
                     'message' => 'المرتجع يحتاج موافقة المشرف.', 'code' => 'approval_required']], 403));
             }

@@ -275,5 +275,5 @@
 
   P.view('reports', Reports);
   P.view('product-sales', ProductSales, { detail: true, top: 'reports' });
-  P.nav([{ id: 'reports', label: 'تقارير الشركة', ic, can: 'see_cost' }], 'settings');   // آخر عنصر في القائمة
+  P.nav([{ id: 'reports', label: 'تقارير الشركة', ic, can: 'reports' }], 'settings');   // آخر عنصر في القائمة
 })();

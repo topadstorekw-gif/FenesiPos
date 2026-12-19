@@ -157,7 +157,7 @@
 - الرأس `X-POS-User: <token>` بعد الدخول، .
 - إذا كان «PIN إلزامي» مفعّلاً: كل الواجهات (إلا `boot` و `pin/*`) ترجع `423` و `code: "pin_required"` ← اعرض شاشة الرمز.
 - دور `cashier` يُسمح له فقط بـ: `sell/*`, `sales*`, `customers*`, `products/lookup`, `search`؛ وباقي المسارات `403`. الكاشير لا يرى `cost` أبداً.
-- الكاشير والمشرف بالرمز: لا حذف نهائي (`DELETE`، `bulk-delete`، `purge` — عدا `sales/held/{id}`)، ولا تعديل `settings`/`cashiers`، ولا أي واجهة خارج `systempos` (`403 cashier_only`). على الويب الرمز مربوط بجلسة اللوحة، وبعد خروج كاشير يبقى الجهاز `423 pin_required` حتى رمز أو كلمة مرور المالك (`pin/reset`).
+- **صلاحيات كل كاشير** (`pos_users.perms` JSON، `App\Services\Systempos\PosPerms`): `view_sales collect discount returns void see_cost reports view_orders manage_orders products purchases used expenses delete` — المفتاح غير المحفوظ = افتراضي الدور (كاشير: view_sales و collect؛ مشرف: الكل عدا manage_orders و delete؛ مدير: الكل دائماً). `PosPerms::need` يحدد صلاحية كل مسار في systempos (عدم السماح = `403 cashier_forbidden`)، و `allowsAdmin` واجهات اللوحة: `orders*` (GET بـ view_orders أو manage_orders، التعديل manage_orders)، `products|categories|brands*` (products، أو GET بـ purchases)، `media*`؛ غيرها `403 cashier_only`. الصلاحية تتجاوز `admin.role` (attribute `pos_perm_ok`) فيعمل حساب الكاشير الخاص. التحصيل/المرتجع/الإلغاء/الخصم الكبير بدون صلاحية = `approval_required` (رمز مشرف عنده نفس الصلاحية). `settings`/`cashiers`/`activity` للمدير فقط. على الويب الرمز مربوط بجلسة اللوحة، وبعد خروج كاشير يبقى الجهاز `423 pin_required` حتى رمز أو كلمة مرور المالك (`pin/reset`). `boot.can` و `admin/auth/me` ‏`pos_perms` وتطبيق الإدارة `pos.perms`/`pos.pages` حسب الصلاحيات.
 - **موافقة المشرف:** `403` و `code: "approval_required"` (خصم الكاشير أكبر من `pin.cashier_discount_pct`، أو أقل من التكلفة، أو مرتجع بدون `pin.cashier_returns`) ← اطلب رمز مشرف/مدير وأعد نفس الطلب مع الرأس `X-POS-Approve: <pin>`.
 
 | الطلب | الوصف |
@@ -165,7 +165,7 @@
 | `GET pin/status` | `{required, idle_minutes, has_cashiers, user, account}` (account = داخل بحساب الكاشير الخاص) |
 | `POST pin/login {pin, device?}` | `{token, user{id,name,role,role_label}, idle_minutes}` — 5 محاولات خاطئة = قفل مؤقت |
 | `POST pin/logout` | إنهاء الجلسة |
-| `GET cashiers` (+ `login {username, enabled}`، `login_url`) / `POST cashiers {id?, name, pin?, role cashier\|supervisor\|manager, is_active, admin_id?, login_enabled?, login_username?, login_password?}` | مالك/مدير (مدير = المالك فقط). حساب الدخول الخاص = admins.role cashier (نقطة البيع فقط) |
+| `GET cashiers` (+ `login {username, enabled}`، `login_url`) / `POST cashiers {id?, name, pin?, role cashier\|supervisor\|manager, is_active, admin_id?, login_enabled?, login_username?, login_password?, perms? {key: bool}|null}` (+ في GET لكل كاشير `perms`، و `perm_list [{key,label,group}]` و `perm_defaults {role: {key: bool}}`) | مالك/مدير؛ `perms.delete` يعطيه ويسحبه المالك فقط (مدير = المالك فقط). حساب الدخول الخاص = admins.role cashier (نقطة البيع فقط) |
 | `GET activity?alerts=1&action=&pos_user_id=&from=&to=&page=` | سجل العمليات |
 
 ## البيع (المرحلة 3)

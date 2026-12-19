@@ -14,6 +14,10 @@ class AdminRole
 {
     public function handle(Request $request, Closure $next, string ...$roles): Response
     {
+        // كاشير نقطة البيع بصلاحية من المالك (PosCashier / CashierScope تحققا منها)
+        if ($request->attributes->get('pos_perm_ok')) {
+            return $next($request);
+        }
         if (! in_array($request->user('admin')?->role, $roles, true)) {
             return response()->json(['error' => ['message' => 'ليست لديك صلاحية لهذا الإجراء.']], 403);
         }

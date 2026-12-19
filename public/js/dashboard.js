@@ -19,7 +19,7 @@
   function closeSide() { $('side').classList.remove('open'); $('shade').classList.remove('on'); document.documentElement.classList.remove('side-open'); }
   function view(v, el) {
     // حساب الكاشير: نقطة البيع فقط
-    if (window.AdminMe && window.AdminMe.role === 'cashier' && v !== 'pos') { location.hash = 'pos/sell'; return; }
+    if (document.documentElement.classList.contains('cashier-acct') && v !== 'pos' && !cashierView(v)) { location.hash = 'pos/sell'; return; }
     // صفحات مخفية بطلب المالك (SEO)
     if (!document.getElementById(v)) { v = 'home'; el = null; }   // صفحة غير موجودة (مثل تصميم المتجر المحذوف) ← الرئيسية
     if (window.DevLocked(v) || (v === 'developer' && window.AdminMe && !window.AdminMe.developer)) { v = 'home'; el = document.querySelector('.nav[data-v="home"]'); }
@@ -33,6 +33,11 @@
     closeSide();
     history.replaceState(null, '', v === 'home' || v === 'soon' ? location.pathname : '#' + v);
     window.scrollTo(0, 0);
+  }
+  // الكاشير (حسابه أو بالرمز PIN): صفحات اللوحة اللي شغّلها له المالك (me.pos_perms)
+  function cashierView(v) {
+    const p = window.PosPermsMe || {};
+    return ({ orders: p.view_orders || p.manage_orders, products: p.products, categories: p.products, brands: p.products, media: p.products })[v] || false;
   }
   window.DashView = view;   // تستخدمه نقطة البيع (dashboard-pos.js)
   document.addEventListener('click', e => {
@@ -342,7 +347,7 @@
   // ===== التحقق من تسجيل دخول المدير =====
   const ROLES = { owner: 'المالك', manager: 'مدير', staff: 'موظف', cashier: 'كاشير' };
   Api.get('admin/auth/me')
-    .then(({ admin, lock, locks, ui, pos_pin }) => {
+    .then(({ admin, lock, locks, ui, pos_pin, pos_perms }) => {
       window.AdminUi = ui === 'pos' ? 'pos' : 'classic';   // تصميم الواجهة (dashboard-launcher.js)
       window.AdminLockState = lock || null;   // قفل اللوحة عند عدم الاستخدام (dashboard-lock.js)
       if (lock && lock.locked) root.classList.add('dash-locked');   // لا تظهر البيانات قبل رمز PIN
@@ -363,7 +368,17 @@
       if (admin.role === 'cashier' || (pos_pin && pos_pin.role !== 'manager')) {
         root.classList.add('cashier-acct');
         root.classList.remove('ui-pos');   // الكاشير له شاشته الخاصة
-        if (!/^#pos\/(sell|sales|sale|customers|customer)(\/|$)/.test(location.hash)) location.hash = 'pos/sell';
+        // صلاحياته (من «الكاشيرية»): كلاس perm-<key> يُظهر صفحاتها في القائمة (dashboard.css)
+        window.PosPermsMe = pos_perms || {};
+        Object.keys(window.PosPermsMe).forEach(k => { if (window.PosPermsMe[k]) root.classList.add('perm-' + k); });
+        const hv = location.hash.slice(1).split('/')[0];
+        if (hv !== 'pos' && !cashierView(hv)) location.hash = 'pos/sell';
+        else if (hv && hv !== 'pos') view(hv, document.querySelector(`.side .nav[data-v="${hv}"]`));
+        // صفحات الطلبات/المنتجات تحتاج حدث البداية بصلاحية الكاشير (لا admin:ready: الرئيسية وباقي الصفحات ممنوعة عليه)
+        if (cashierView('orders') || cashierView('products')) {
+          const go = () => document.dispatchEvent(new CustomEvent('admin:cashier', { detail: admin }));
+          if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go, { once: true }); else go();
+        }
         return;
       }
       applyDevLocks(admin);

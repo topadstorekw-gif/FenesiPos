@@ -168,7 +168,19 @@ class AuthController extends Controller
 
         return response()->json(['admin' => $admin->toPublic(), 'lock' => $admin->role === 'cashier' ? ['enabled' => false, 'seconds' => 60, 'locked' => false, 'has_pin' => false] : AdminLock::state($request, $admin), 'locks' => \App\Services\DevLocks::locked(), 'ui' => \App\Http\Controllers\Admin\SettingsController::dashboardLayout(),
             // كاشير/مشرف بالرمز PIN على جهاز المالك (أو جهاز مقفل بعد خروجه): اللوحة تعرض نقطة البيع فقط
-            'pos_pin' => self::posPin($request)]);
+            'pos_pin' => self::posPin($request),
+            // صلاحيات الكاشير الحالي (حساب الكاشير أو الرمز PIN) — تُظهر له الطلبات/المنتجات إن سمح المالك
+            'pos_perms' => self::posPerms($request)]);
+    }
+
+    private static function posPerms(Request $request): ?array
+    {
+        if (! \App\Support\Has::table('pos_users')) {
+            return null;
+        }
+        $u = \App\Services\Systempos\PosPerms::user($request);
+
+        return $u ? \App\Services\Systempos\PosPerms::of($u) : null;
     }
 
     private static function posPin(Request $request): ?array

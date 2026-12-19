@@ -79,7 +79,7 @@ class MobileCashierTest extends TestCase
     {
         $this->cashier('supervisor');
         $t = $this->login();
-        $this->api($t)->getJson('/api/mobile/auth/me')->assertOk()->assertJsonPath('pos.can.void', true)->assertJsonPath('pos.can.see_cost', false);
+        $this->api($t)->getJson('/api/mobile/auth/me')->assertOk()->assertJsonPath('pos.can.void', true)->assertJsonPath('pos.can.see_cost', true);   // المشرف افتراضياً يرى التكلفة (المالك يوقفها)
 
         DB::table('pos_users')->update(['is_active' => false]);
         $this->app['auth']->forgetGuards();

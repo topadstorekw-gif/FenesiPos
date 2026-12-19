@@ -309,8 +309,8 @@ class SaleController extends Base
     public function void(Request $request, int $id): JsonResponse
     {
         // الكاشير: يطلب رمز مشرف/مدير (الرأس X-POS-Approve ← نافذة «موافقة المشرف» في الواجهة)
-        if (! $this->supervisor($request)) {
-            return response()->json(['error' => ['message' => 'إلغاء الفاتورة يحتاج رمز المشرف.', 'code' => 'approval_required']], 403);
+        if (! $this->can($request, 'void')) {
+            return $this->needApproval('إلغاء الفاتورة يحتاج رمز المشرف.');
         }
         $d = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:300']], ['reason.*' => 'اكتب سبب الإلغاء.']);
         Sales::void($id, $d['reason'], $this->ctx($request));
@@ -332,6 +332,9 @@ class SaleController extends Base
     /** POST systempos/sales/{id}/pay {method, amount} — تحصيل الآجل (60) */
     public function pay(Request $request, int $id): JsonResponse
     {
+        if (! $this->can($request, 'collect')) {
+            return $this->needApproval('التحصيل يحتاج رمز المشرف.');
+        }
         $d = $request->validate(['method' => ['required', 'in:cash,knet,card,bank,link'], 'amount' => ['required', 'numeric', 'gt:0'], 'ref' => ['nullable', 'string', 'max:60']],
             ['amount.*' => 'اكتب المبلغ.', 'method.*' => 'اختر طريقة الدفع.']);
         $paid = Sales::payDebt($id, $d['method'], (float) $d['amount'], $this->ctx($request), $d['ref'] ?? null);

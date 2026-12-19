@@ -78,6 +78,6 @@
   P.view('serials', Serials);
   P.view('grid', Grid, { detail: true });
   P.nav([
-    { id: 'serials', label: 'الأرقام التسلسلية والضمان', ic: X.sn, cashier: true },
+    { id: 'serials', label: 'الأرقام التسلسلية والضمان', ic: X.sn, can: 'products' },
   ], 'purchases');
 })();

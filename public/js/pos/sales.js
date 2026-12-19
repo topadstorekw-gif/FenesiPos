@@ -410,15 +410,26 @@
     if (!alive()) return;
     topBtn(`${I.plus}<span>كاشير</span>`, () => cashierForm(null, d));
     v.innerHTML = `<div class="card"><p class="small">${d.pin.required ? '✅ رمز PIN <b>إلزامي</b>: كل من يفتح نقطة البيع يدخل رمزه.' : 'رمز PIN اختياري الآن — فعّله من الإعدادات ليصبح إلزامياً.'} الخروج التلقائي بعد ${int(d.pin.idle_minutes)} دقيقة.</p>
-      <p class="small muted">«كاشير» يرى البيع والفواتير والعملاء والوردية فقط ولا يرى التكلفة. «مشرف» يقدر يلغي الفواتير ويتجاوز البيع بأقل من التكلفة. «مدير» كل شيء (للمالك فقط).</p></div>
+      <p class="small muted">لكل كاشير صلاحيات تشغّلها وتوقفها من نموذجه (المرتجع، الإلغاء، التكلفة ورأس المال، الطلبات، المنتجات، المشتريات…). «مدير» عنده كل شيء (للمالك فقط).</p></div>
       ${d.cashiers.length ? `<div class="list">${d.cashiers.map(c => `<button class="li" data-c="${c.id}"><span class="th">${esc(c.name.charAt(0))}</span><span class="tx"><b>${esc(c.name)} ${c.is_active ? '' : '<span class="badge">موقوف</span>'}</b>
         <small><span>${esc(c.role_label)}</span>${c.login ? `<span>${c.login.enabled ? '🔑 يدخل بـ' : '🔒 الحساب موقوف:'} <b dir="ltr">${esc(c.login.username)}</b></span>` : ''}${c.admin ? `<span>مربوط بـ ${esc(c.admin)}</span>` : ''}${c.last_login_at ? `<span>آخر دخول ${dt(c.last_login_at)}</span>` : ''}</small></span></button>`).join('')}</div>` : emptyState('لا يوجد كاشيرية. أضف كاشيراً برمز من 4–6 أرقام.', X.shield)}
       <div class="row" style="margin-top:12px"><button class="btn o" data-go="activity">${X.log} سجل النشاط</button></div>`;
     $$('[data-c]', v).forEach(b => b.onclick = () => cashierForm(d.cashiers.find(c => c.id == b.dataset.c), d));
   }
+  // صلاحيات الكاشير (تشغيل/إيقاف لكل صلاحية، PosPerms في الخادم) مجمّعة حسب النوع
+  function permsBox(c, d) {
+    if (!d.perm_list) return '';
+    const cur = c?.perms || (d.perm_defaults || {})[c?.role || 'cashier'] || {};
+    const groups = {};
+    d.perm_list.forEach(p => { (groups[p.group] = groups[p.group] || []).push(p); });
+    return `<div class="f" data-perms><b>الصلاحيات</b><p class="small muted" style="margin:0">شغّل أو أوقف كل صلاحية لهذا الكاشير. بدون صلاحية المرتجع/الإلغاء/التحصيل/الخصم يطلب البرنامج رمز مشرف.</p>
+      <p class="small muted" data-mgr hidden style="margin:0">«مدير» عنده كل الصلاحيات دائماً.</p>
+      ${Object.entries(groups).map(([g, list]) => `<div class="f"><small class="muted"><b>${esc(g)}</b></small>${list.map(p => `<label class="tgl"><span class="tx"><b>${esc(p.label)}</b>${p.key === 'delete' && S.boot?.admin?.role !== 'owner' ? '<small>يعطيها المالك فقط</small>' : ''}</span><input type="checkbox" name="perm_${p.key}" data-perm="${p.key}" ${cur[p.key] ? 'checked' : ''}><i></i></label>`).join('')}</div>`).join('')}
+    </div>`;
+  }
   function cashierForm(c, d) {
     const s = sheet({ title: c ? 'تعديل ' + c.name : 'كاشير جديد', body: `<form class="f">${fl('الاسم', `<input name="name" required maxlength="100" value="${esc(c?.name || '')}">`)}
-      ${tgl('login_enabled', '🔑 حساب دخول خاص', 'يدخل باسم مستخدم وكلمة مرور من أي جهاز، ويشوف نقطة البيع فقط (البيع والفواتير والعملاء) بدون التكلفة.', !!c?.login?.enabled)}
+      ${tgl('login_enabled', '🔑 حساب دخول خاص', 'يدخل باسم مستخدم وكلمة مرور من أي جهاز، ويشوف فقط الصفحات اللي تشغّلها له في «الصلاحيات» تحت.', !!c?.login?.enabled)}
       <div class="f" data-login>
         ${fl('اسم المستخدم', `<input name="login_username" dir="ltr" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(c?.login?.username || '')}" placeholder="مثال: ahmad">`, 'حروف إنجليزية وأرقام بدون مسافات')}
         ${fl(c?.login ? 'كلمة مرور جديدة (اتركها فارغة للإبقاء)' : 'كلمة المرور', '<input name="login_password" type="text" dir="ltr" minlength="8" maxlength="100" autocomplete="new-password" autocapitalize="off" spellcheck="false">', '8 أحرف على الأقل')}
@@ -426,12 +437,26 @@
       </div>
       ${fl(c ? 'رمز PIN جديد (اتركه فارغاً للإبقاء)' : 'الرمز PIN', `<input name="pin" inputmode="numeric" pattern="\\d{4,6}" maxlength="6" autocomplete="off">`, 'من 4 إلى 6 أرقام — للدخول بالرمز على جهاز المحل (اختياري مع حساب الدخول)')}
       ${fl('الصلاحية', `<select name="role">${Object.entries(d.roles).map(([k, l]) => `<option value="${k}" ${k === (c?.role || 'cashier') ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
+      ${permsBox(c, d)}
       ${tgl('is_active', 'مفعّل', '', c ? c.is_active : true)}</form>`, foot: '<button class="btn" data-ok>حفظ</button>' });
     const form = $('form', s.el), lg = form.login_enabled, box = $('[data-login]', s.el);
     const sync = () => { box.hidden = !lg.checked; };
     lg.onchange = sync; sync();
+    // الصلاحيات: تغيير الدور يرجّعها لافتراضي الدور، و«مدير» = كلها مفعّلة دائماً
+    const pbox = $('[data-perms]', s.el);
+    const paintPerms = reset => {
+      const role = form.role.value, def = (d.perm_defaults || {})[role] || {};
+      $$('input[data-perm]', pbox).forEach(i => {
+        if (reset || role === 'manager') i.checked = !!def[i.dataset.perm];
+        i.disabled = role === 'manager' || (i.dataset.perm === 'delete' && S.boot?.admin?.role !== 'owner');
+      });
+      $('[data-mgr]', pbox).hidden = role !== 'manager';
+    };
+    if (pbox) { form.role.addEventListener('change', () => paintPerms(true)); paintPerms(false); }
     $('[data-ok]', s.el).onclick = e => busy(e.target, async () => {
       const body = { ...formData(form), id: c?.id };
+      Object.keys(body).forEach(k => { if (k.startsWith('perm_')) delete body[k]; });
+      if (pbox && form.role.value !== 'manager') { body.perms = {}; $$('input[data-perm]', pbox).forEach(i => { body.perms[i.dataset.perm] = i.checked; }); }
       body.login_enabled = lg.checked;
       if (!lg.checked) { delete body.login_username; delete body.login_password; }
       if (!body.login_password) delete body.login_password;
@@ -464,7 +489,7 @@
   P.view('customers', Customers); P.view('customer', Customer, { detail: true, top: 'customers' });
   P.view('cashiers', Cashiers, { top: 'settings' }); P.view('activity', Activity, { detail: true, top: 'settings' });
   P.nav([
-    { id: 'sales', label: 'الفواتير', ic: X.inv, cashier: true },
+    { id: 'sales', label: 'الفواتير', ic: X.inv, can: 'view_sales' },
     { id: 'customers', label: 'العملاء والآجل', ic: X.users, cashier: true },
   ], 'sell');
 })();

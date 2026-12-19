@@ -206,7 +206,7 @@
   const NAV = [
     { id: 'purchases', label: 'المشتريات', ic: I.cart, tab: true, can: 'purchases' },
     { id: 'suppliers', label: 'الموردين', ic: I.truck, can: 'suppliers' },
-    { id: 'movements', label: 'حركة المخزون', ic: I.move },
+    { id: 'movements', label: 'حركة المخزون', ic: I.move, can: 'products' },
     { id: 'labels', label: 'ملصقات الباركود', ic: I.tag, can: 'edit_products' },
   ];
   // الشاشات الإضافية (البيع، الأرباح، المصاريف…) تُسجَّل من الملفات pos-*.js عبر POS.view و POS.nav
@@ -214,7 +214,8 @@
   const DETAIL = ['product', 'purchase', 'supplier'];
   const TOP = { product: 'products', purchase: 'purchases', supplier: 'suppliers' };
   const FULL = new Set();   // شاشات بدون عنوان علوي (شاشة البيع)
-  const allowed = n => (!n.can || S.can[n.can]) && (!S.pinUser || S.pinUser.role !== 'cashier' || n.cashier);
+  // الصلاحيات من boot.can (للكاشير: حسب ما شغّله المالك في «الكاشيرية» — PosPerms)
+  const allowed = n => !n.can || !!S.can[n.can];
   // عناصر «نقطة البيع» في القائمة الجانبية للوحة (ثابتة في dashboard.html): نُخفي غير المسموح
   function buildNav() {
     $$('[data-pos]').forEach(b => { const n = NAV.find(x => x.id === b.dataset.pos); if (n) b.hidden = !allowed(n); });
@@ -260,7 +261,7 @@
     if (window.DevLocked && window.DevLocked(devKey)) { setTitle('غير متاح'); v.innerHTML = emptyState('هذه الصفحة غير مفعّلة في نسختك.'); return; }
     const n = NAV.find(x => x.id === top);
     if (n && !allowed(n)) {
-      if (S.pinUser?.role === 'cashier' && VIEWS.sell && name !== 'sell') { go('sell'); return; }
+      if (S.pinUser && S.pinUser.role !== 'manager' && VIEWS.sell && name !== 'sell') { go('sell'); return; }
       setTitle('غير مسموح'); v.innerHTML = emptyState('ليست لديك صلاحية لهذه الصفحة.'); return;
     }
     Promise.resolve(fn(v, id, sub, () => t === token)).catch(e => { if (t === token) { v.innerHTML = emptyState(esc(e.message)); } });

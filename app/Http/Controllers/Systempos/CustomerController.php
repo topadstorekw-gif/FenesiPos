@@ -172,6 +172,9 @@ class CustomerController extends Base
     public function pay(Request $request, int $id): JsonResponse
     {
         DB::table('pos_customers')->where('id', $id)->exists() || abort(404, 'العميل غير موجود.');
+        if (! $this->can($request, 'collect')) {
+            return $this->needApproval('التحصيل يحتاج رمز المشرف.');
+        }
         $d = $request->validate(['method' => ['required', 'in:cash,knet,card,bank,link'], 'amount' => ['required', 'numeric', 'gt:0']], ['amount.*' => 'اكتب المبلغ.']);
         $left = round((float) $d['amount'], 3);
         $ctx = $this->ctx($request);

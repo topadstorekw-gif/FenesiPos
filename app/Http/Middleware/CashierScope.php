@@ -19,12 +19,20 @@ class CashierScope
         if (preg_match('#(^|/)admin/systempos(/|$)#', $request->path())) {
             return $next($request);
         }
-        if ($request->user('admin')?->role === 'cashier') {
-            return response()->json(['error' => ['message' => 'حساب الكاشير يستخدم نقطة البيع فقط.', 'code' => 'cashier_only']], 403);
-        }
+        $admin = $request->user('admin');
         $pin = PosCashier::resolve($request);
-        if ($pin && $pin->role !== 'manager') {
-            return response()->json(['error' => ['message' => 'الكاشير يستخدم نقطة البيع فقط.', 'code' => 'cashier_only']], 403);
+        if ($admin?->role === 'cashier' || ($pin && $pin->role !== 'manager')) {
+            $u = \App\Services\Systempos\PosPerms::user($request);
+            $path = preg_replace('#^.*?admin/#', '', $request->path());
+            // الطلبات والمنتجات حسب صلاحيات الكاشير (يشغّلها المالك)، وصفحة «حسابي» (auth) دائماً
+            if ($u && \App\Services\Systempos\PosPerms::allowsAdmin($u, $path, $request->method())) {
+                $request->attributes->set('pos_perm_ok', true);
+
+                return $next($request);
+            }
+            $msg = $admin?->role === 'cashier' ? 'حساب الكاشير يستخدم نقطة البيع فقط.' : 'الكاشير يستخدم نقطة البيع فقط.';
+
+            return response()->json(['error' => ['message' => $msg, 'code' => 'cashier_only']], 403);
         }
         if (! $pin && PosCashier::locked($request)) {
             return response()->json(['error' => ['message' => 'أدخل رمز الكاشير (PIN).', 'code' => 'pin_required']], 423);

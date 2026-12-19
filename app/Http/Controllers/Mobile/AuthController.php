@@ -222,23 +222,36 @@ class AuthController extends Controller
             return null;
         }
         $u = self::cashierUser($admin);
-        $cashier = ! $u || $u->role === 'cashier';
-        $sup = $u && in_array($u->role, ['supervisor', 'manager'], true);
+        $P = \App\Services\Systempos\PosPerms::class;
+        $p = $u ? $P::of($u) : array_fill_keys(array_keys($P::KEYS), false);
+        $mgr = $u && $u->role === 'manager';
+        // الصفحات حسب صلاحيات الكاشير (يشغّلها المالك من «الكاشيرية»)
+        $pages = $p['view_sales'] ? ['sell', 'sales', 'customers', 'search'] : ['sell', 'customers', 'search'];
+        foreach (['expenses' => ['expenses'], 'used' => ['used'], 'purchases' => ['purchases', 'suppliers'], 'products' => ['serials', 'stock'], 'reports' => ['reports']] as $k => $pg) {
+            if ($p[$k]) {
+                $pages = array_merge($pages, $pg);
+            }
+        }
+        if ($mgr) {
+            $pages = array_merge($pages, ['settings', 'cashiers']);
+        }
 
         return [
             'user' => $u ? ['id' => $u->id, 'name' => $u->name, 'role' => $u->role, 'role_label' => \App\Http\Controllers\Systempos\CashierController::ROLES[$u->role] ?? $u->role] : null,
-            // الكاشير: البيع والفواتير والعملاء والبحث فقط (PosCashier::CASHIER)؛ المشرف/المدير بالـ PIN: كل صفحات نقطة البيع
-            'pages' => $cashier ? ['sell', 'sales', 'customers', 'search'] : ['sell', 'sales', 'customers', 'search', 'expenses', 'used', 'purchases', 'suppliers', 'serials', 'stock', 'settings', 'cashiers', 'reports'],
+            'pages' => array_values(array_unique($pages)),
+            'perms' => $p,                    // كل صلاحيات الكاشير {key: bool} — PosPerms::KEYS
             'can' => [
-                'see_cost' => false,          // حساب الكاشير لا يرى التكلفة ولا الأرباح (Base::seesCost)
-                'void' => $sup,               // إلغاء الفاتورة: مشرف/مدير، والكاشير برمز مشرف (403 approval_required ← X-POS-Approve)
-                'override' => $sup,           // الخصم الكبير والبيع بأقل من التكلفة
-                // المرتجع: المشرف/المدير، أو الكاشير إذا سمح المالك (pin.cashier_returns)؛ وإلا يحتاج رمز مشرف (الرأس X-POS-Approve)
-                'returns' => $sup || (bool) (\App\Services\Systempos\PosConfig::get()['pin']['cashier_returns'] ?? false),
-                'discount_pct' => $sup ? 100 : (float) (\App\Services\Systempos\PosConfig::get()['pin']['cashier_discount_pct'] ?? 10),   // أكبر خصم بدون موافقة
+                'see_cost' => $p['see_cost'],
+                'void' => $p['void'],         // بدونها: 403 approval_required ← رمز مشرف في X-POS-Approve
+                'override' => $p['discount'], // الخصم الكبير والبيع بأقل من التكلفة
+                'returns' => $p['returns'],
+                'discount_pct' => $p['discount'] ? 100 : (float) (\App\Services\Systempos\PosConfig::get()['pin']['cashier_discount_pct'] ?? 10),   // أكبر خصم بدون موافقة
                 'approve_header' => 'X-POS-Approve',   // 403 code=approval_required ← رمز مشرف/مدير في هذا الرأس ثم إعادة الطلب
-                'collect' => true,            // تحصيل الآجل
-                'delete' => false,            // الحذف النهائي للمالك فقط
+                'collect' => $p['collect'],
+                'delete' => $p['delete'],
+                'orders' => $p['view_orders'] || $p['manage_orders'],
+                'manage_orders' => $p['manage_orders'],
+                'products' => $p['products'],
             ],
         ];
     }

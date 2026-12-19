@@ -18,6 +18,7 @@ const MediaLibrary = (function () {
   };
   let canEdit = true;
   document.addEventListener('admin:ready', e => { canEdit = e.detail.role !== 'staff'; instances.forEach(i => i.refreshRole()); });
+  document.addEventListener('admin:cashier', () => { canEdit = !!(window.PosPermsMe && window.PosPermsMe.products); instances.forEach(i => i.refreshRole()); });
   if (window.AdminMe) canEdit = window.AdminMe.role !== 'staff';
   const instances = [];
 

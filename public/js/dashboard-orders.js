@@ -512,6 +512,8 @@
   function applyRole(admin) { canEdit = admin.role !== 'staff'; $('orAdd').hidden = !canEdit; if (current) draw(); }
   if (window.AdminMe) applyRole(window.AdminMe);
   document.addEventListener('admin:ready', e => { applyRole(e.detail); load(true); });
+  // كاشير بصلاحية الطلبات من المالك (dashboard.js): «إدارة الطلبات» = تعديل، وإلا عرض فقط
+  document.addEventListener('admin:cashier', e => { if (!window.PosPermsMe || !(window.PosPermsMe.view_orders || window.PosPermsMe.manage_orders)) return; applyRole((e.detail && { ...e.detail, role: window.PosPermsMe && window.PosPermsMe.manage_orders ? 'manager' : 'staff' })); load(true); });
   function route(sub) {
     if (!sub) return;
     if (sub === 'new') { if (canEdit) startEdit(null); return; }

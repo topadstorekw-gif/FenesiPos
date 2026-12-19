@@ -380,6 +380,7 @@
   }
   if (window.AdminMe) applyRole(window.AdminMe);
   document.addEventListener('admin:ready', e => applyRole(e.detail));
+  document.addEventListener('admin:cashier', e => applyRole((e.detail && { ...e.detail, role: window.PosPermsMe && window.PosPermsMe.products ? 'manager' : 'staff' })));   // كاشير بصلاحية المنتجات
   document.addEventListener('dash:view', e => { if (e.detail === 'categories') load(); });
   if (!$('categories').hidden) load();
 })();

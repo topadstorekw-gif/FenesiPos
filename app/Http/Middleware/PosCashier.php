@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Services\Systempos\Inventory;
 use App\Services\Systempos\PosConfig;
+use App\Services\Systempos\PosPerms;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,13 +15,11 @@ use Symfony\Component\HttpFoundation\Response;
  * - الرأس X-POS-User = توكن جلسة الكاشير (من POST systempos/pin/login)
  * - الجلسة تنتهي بعد عدم الاستخدام (pin.idle_minutes) — الخروج التلقائي
  * - إذا كان «PIN إلزامي» مفعّلاً: كل الواجهات تحتاج كاشير (إلا boot و pin/*)
- * - دور «كاشير» يقتصر على البيع والعملاء والورديات وفحص السعر
+ * - الكاشير/المشرف: حسب صلاحياته (PosPerms::need) — المالك يشغّلها ويوقفها لكل كاشير
  */
 class PosCashier
 {
     private const OPEN = ['boot', 'pin/login', 'pin/status', 'pin/logout', 'pin/reset'];
-
-    private const CASHIER = ['sell', 'sales', 'customers', 'pin', 'boot', 'products/lookup', 'search'];
 
     /** مفاتيح الجلسة (الويب): توكن الكاشير الحالي، وقفل بعد خروج كاشير (لا يرجع الجهاز لصلاحيات المالك بدون رمز أو كلمة مرور) */
     public const SESSION = 'pos_pin';
@@ -97,25 +96,16 @@ class PosCashier
         if (! $user && ! $open && ! str_starts_with($path, 'pin/') && ($need || self::locked($request))) {
             return response()->json(['error' => ['message' => 'أدخل رمز الكاشير (PIN).', 'code' => 'pin_required']], 423);
         }
-        if ($user && $user->role === 'cashier') {
-            $ok = false;
-            foreach (self::CASHIER as $p) {
-                if ($path === $p || str_starts_with($path, $p.'/')) {
-                    $ok = true;
-                    break;
-                }
+        // صلاحيات الكاشير (يشغّلها المالك ويوقفها من «الكاشيرية»، PosPerms) — «مدير» = كل شيء
+        if ($user) {
+            $need = PosPerms::need($path, $request->method());
+            if (! PosPerms::allows($user, $need)) {
+                $msg = $need === ['delete'] ? 'الحذف النهائي غير مسموح لك.' : ($need === ['manager'] ? 'هذه الصفحة للمالك أو المدير فقط.' : 'ليست لديك صلاحية لهذه الصفحة — راجع المالك.');
+
+                return response()->json(['error' => ['message' => $msg, 'code' => 'cashier_forbidden']], 403);
             }
-            if (! $ok) {
-                return response()->json(['error' => ['message' => 'هذه الصفحة غير متاحة للكاشير.', 'code' => 'cashier_forbidden']], 403);
-            }
-        }
-        // إعدادات نقطة البيع والكاشيرية (الصلاحيات وحد الخصم) للمالك أو مدير نقطة البيع فقط
-        if ($user && $user->role !== 'manager' && ! $request->isMethod('GET') && preg_match('#^(settings|cashiers)(/|$)#', $path)) {
-            return response()->json(['error' => ['message' => 'الإعدادات للمالك أو المدير فقط.', 'code' => 'cashier_forbidden']], 403);
-        }
-        // الحذف النهائي (فواتير، عملاء، مشتريات، أرقام…) للمالك أو مدير نقطة البيع فقط — لا للكاشير ولا للمشرف بالرمز
-        if ($user && $user->role !== 'manager' && (($request->isMethod('DELETE') && ! str_starts_with($path, 'sales/held/')) || str_ends_with($path, 'bulk-delete') || str_ends_with($path, '/purge'))) {
-            return response()->json(['error' => ['message' => 'الحذف النهائي للمالك أو المدير فقط.', 'code' => 'cashier_forbidden']], 403);
+            // الصلاحية من المالك تكفي (حساب الكاشير الخاص دوره cashier فلا تمنعه admin.role)
+            $request->attributes->set('pos_perm_ok', true);
         }
 
         return $next($request);

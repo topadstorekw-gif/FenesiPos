@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 /** الكاشيرية: دور كاشير (129)، دخول PIN (130)، سجل العمليات (131)، تبديل الكاشير (204)، قفل الشاشة (205) */
 class CashierController extends Base
 {
-    public const ROLES = ['cashier' => 'كاشير (بيع فقط)', 'supervisor' => 'مشرف (إلغاء وخصم وتجاوز)', 'manager' => 'مدير (كل الصلاحيات)'];
+    public const ROLES = ['cashier' => 'كاشير', 'supervisor' => 'مشرف', 'manager' => 'مدير (كل الصلاحيات)'];   // الصلاحيات التفصيلية لكل واحد: PosPerms
 
     /** GET systempos/cashiers */
     public function index(): JsonResponse
@@ -24,9 +24,13 @@ class CashierController extends Base
             ->map(fn ($u) => ['id' => $u->id, 'name' => $u->name, 'role' => $u->role, 'role_label' => self::ROLES[$u->role] ?? $u->role,
                 'is_active' => (bool) $u->is_active, 'admin_id' => $u->admin_id, 'admin' => $u->admin_role === 'cashier' ? null : $u->admin, 'last_login_at' => $u->last_login_at,
                 // حساب الدخول الخاص بالكاشير (اسم مستخدم وكلمة مرور)
-                'login' => $u->admin_role === 'cashier' ? ['username' => $u->login_username, 'enabled' => (bool) $u->login_active, 'last_login_at' => $u->login_last] : null]);
+                'login' => $u->admin_role === 'cashier' ? ['username' => $u->login_username, 'enabled' => (bool) $u->login_active, 'last_login_at' => $u->login_last] : null,
+                'perms' => \App\Services\Systempos\PosPerms::of($u)]);
 
         return response()->json(['cashiers' => $rows, 'roles' => self::ROLES, 'pin' => PosConfig::get()['pin'],
+            // قائمة الصلاحيات + الافتراضي لكل دور (نموذج الكاشير: مفاتيح تشغيل/إيقاف)
+            'perm_list' => \App\Services\Systempos\PosPerms::catalog(),
+            'perm_defaults' => array_map(fn ($r) => \App\Services\Systempos\PosPerms::defaults($r), array_combine(array_keys(self::ROLES), array_keys(self::ROLES))),
             'admins' => DB::table('admins')->where('is_active', true)->where('role', '!=', 'cashier')->orderBy('name')->get(['id', 'name', 'role']),
             'login_url' => url('/'.\App\Services\AdminGate::path())]);
     }
@@ -44,6 +48,7 @@ class CashierController extends Base
             'login_enabled' => ['nullable', 'boolean'],
             'login_username' => ['nullable', 'string', 'regex:/^[a-zA-Z0-9._-]{3,40}$/'],
             'login_password' => ['nullable', 'string', 'min:8', 'max:100'],
+            'perms' => ['nullable', 'array'], 'perms.*' => ['boolean'],
         ], ['name.*' => 'اكتب اسم الكاشير.', 'pin.*' => 'الرمز من 4 إلى 6 أرقام.', 'role.*' => 'اختر الدور.',
             'login_username.*' => 'اسم المستخدم 3–40 حرفاً إنجليزياً أو أرقاماً (بدون مسافات).', 'login_password.*' => 'كلمة المرور 8 أحرف على الأقل.']);
         // المدير بالـ PIN يحتاج حساب المالك/المدير (حتى لا يرفع موظف صلاحياته)
@@ -60,6 +65,20 @@ class CashierController extends Base
         $old = ! empty($d['id']) ? DB::table('pos_users')->where('id', $d['id'])->first() : null;
         $account = $old?->admin_id ? \App\Models\Admin::where('id', $old->admin_id)->where('role', 'cashier')->first() : null;
         $row = ['name' => $d['name'], 'role' => $d['role'], 'is_active' => (bool) ($d['is_active'] ?? true), 'admin_id' => $d['admin_id'] ?? null, 'updated_at' => now()];
+        // الصلاحيات (تشغيل/إيقاف لكل واحدة) — الطلب بدونها يبقي المحفوظ
+        if (array_key_exists('perms', $d) && \App\Support\Has::column('pos_users', 'perms')) {
+            $keys = array_keys(\App\Services\Systempos\PosPerms::KEYS);
+            $perms = $d['perms'] === null ? null : array_map('boolval', array_intersect_key($d['perms'], array_flip($keys)));
+            // «الحذف النهائي» يعطيه ويسحبه المالك فقط: غير المالك يبقى المحفوظ كما هو
+            if ($perms !== null && $request->user('admin')->role !== 'owner') {
+                $was = $old ? \App\Services\Systempos\PosPerms::of($old)['delete'] : false;
+                if (! empty($perms['delete']) && ! $was) {
+                    throw ValidationException::withMessages(['perms' => 'صلاحية «الحذف النهائي» يعطيها المالك فقط.']);
+                }
+                $perms['delete'] = $was;
+            }
+            $row['perms'] = $perms === null ? null : json_encode($perms);
+        }
         // حساب دخول خاص للكاشير (اسم مستخدم + كلمة مرور): نقطة البيع فقط — admins.role = cashier
         if ($request->has('login_enabled')) {
             $row['admin_id'] = $this->saveLogin($request, $d, $account, $row['is_active']);
@@ -83,7 +102,7 @@ class CashierController extends Base
         } else {
             $id = DB::table('pos_users')->insertGetId($row + ['created_at' => now()]);
         }
-        $this->audit($request, 'cashier.save', 'pos_user', $id, ['name' => $d['name'], 'role' => $d['role']]);
+        $this->audit($request, 'cashier.save', 'pos_user', $id, ['name' => $d['name'], 'role' => $d['role']] + (isset($row['perms']) ? ['perms' => $row['perms']] : []));
 
         return response()->json(['message' => 'تم حفظ الكاشير.', 'id' => $id]);
     }

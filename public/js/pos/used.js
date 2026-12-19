@@ -125,5 +125,5 @@
   }
 
   P.view('used', Used);
-  P.nav([{ id: 'used', label: 'الأجهزة المستعملة', ic, cashier: true }], 'expenses');
+  P.nav([{ id: 'used', label: 'الأجهزة المستعملة', ic, can: 'used' }], 'expenses');
 })();

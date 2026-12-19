@@ -833,6 +833,7 @@
   }
   if (window.AdminMe) applyRole(window.AdminMe);
   document.addEventListener('admin:ready', e => applyRole(e.detail));
+  document.addEventListener('admin:cashier', e => applyRole((e.detail && { ...e.detail, role: window.PosPermsMe && window.PosPermsMe.products ? 'manager' : 'staff' })));   // كاشير بصلاحية المنتجات
   Api.get('settings/public').then(s => { storeName = s.store_name || storeName; }).catch(() => {});
   async function enter() {
     // فلتر قادم من نقطة البيع (منخفض/نافد/بدون تكلفة…)
