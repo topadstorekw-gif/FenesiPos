@@ -31,6 +31,7 @@ class SettingsController extends Base
             'receipt.paper' => ['nullable', 'in:80,58,a4'], 'receipt.lang' => ['nullable', 'in:ar,en,both'], 'receipt.copies' => ['nullable', 'integer', 'min:1', 'max:3'],
             'receipt.*' => ['nullable'],
             'pin.required' => ['nullable', 'boolean'], 'pin.idle_minutes' => ['nullable', 'integer', 'min:0', 'max:240'],
+            'pin.cashier_discount_pct' => ['nullable', 'numeric', 'min:0', 'max:100'], 'pin.cashier_returns' => ['nullable', 'boolean'],
             'alerts.discount_pct' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'sell.quick' => ['nullable', 'array', 'max:24'], 'sell.quick.*' => ['integer'],
             'few_left.max' => ['nullable', 'integer', 'min:1', 'max:20'],

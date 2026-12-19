@@ -30,8 +30,39 @@ abstract class Base extends Controller
     protected function supervisor(Request $request): bool
     {
         $u = $this->posUser($request);
+        if ($u ? in_array($u->role, ['supervisor', 'manager'], true) : $this->seesCost($request)) {
+            return true;
+        }
 
-        return $u ? in_array($u->role, ['supervisor', 'manager'], true) : $this->seesCost($request);
+        return $this->approver($request) !== null;
+    }
+
+    /**
+     * موافقة المشرف على عملية واحدة: الرأس X-POS-Approve = رمز PIN لمشرف أو مدير نقطة البيع.
+     * (خصم أكبر من المسموح للكاشير، سعر أقل من المسموح، مرتجع) — 5 رموز خاطئة = انتظار 15 دقيقة.
+     */
+    protected function approver(Request $request): ?object
+    {
+        if ($request->attributes->has('pos_approver')) {
+            return $request->attributes->get('pos_approver');
+        }
+        $pin = (string) $request->header('X-POS-Approve', '');
+        $found = null;
+        if (preg_match('/^\d{4,6}$/', $pin)) {
+            $tries = 'pos-pin-fail:'.$this->adminId($request);
+            if (! \Illuminate\Support\Facades\RateLimiter::tooManyAttempts($tries, 5)) {
+                foreach (DB::table('pos_users')->where('is_active', true)->whereIn('role', ['supervisor', 'manager'])->get() as $p) {
+                    if (\Illuminate\Support\Facades\Hash::check($pin, $p->pin_hash)) {
+                        $found = $p;
+                        break;
+                    }
+                }
+                $found ? \Illuminate\Support\Facades\RateLimiter::clear($tries) : \Illuminate\Support\Facades\RateLimiter::hit($tries, 15 * 60);
+            }
+        }
+        $request->attributes->set('pos_approver', $found);
+
+        return $found;
     }
 
     /** سياق العملية لخدمة البيع */
@@ -40,6 +71,7 @@ abstract class Base extends Controller
         $reg = preg_replace('/[^\w\- ]/u', '', (string) ($request->header('X-POS-Register') ?: $request->input('register', 'main')));
 
         return ['admin_id' => $this->adminId($request), 'pos_user_id' => $this->posUser($request)?->id, 'supervisor' => $this->supervisor($request),
+            'approved_by' => $this->approver($request)?->id,
             'register' => mb_substr($reg ?: 'main', 0, 60), 'ip' => $request->ip()];
     }
 

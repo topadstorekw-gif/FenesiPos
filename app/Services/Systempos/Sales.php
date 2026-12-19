@@ -227,7 +227,18 @@ class Sales
                 }
             }
         }
-        if ($below && $cfg['below_cost'] === 'block' && ! (($in['override'] ?? false) && ($ctx['supervisor'] ?? false))) {
+        // الكاشير (بدون مشرف): خصم حتى cashier_discount_pct% فقط، وممنوع البيع بأقل من التكلفة مهما كان الإعداد.
+        // نفس الرسالة للحالتين ولا تُذكر التكلفة (لا يعرف الكاشير سعر الشراء من الرفض)
+        if (! ($ctx['supervisor'] ?? false)) {
+            $listAll = array_sum(array_map(fn ($l) => $l['list_price'] * $l['qty'], $lines));
+            $off = $listAll - ($subtotal - $discount);
+            $max = (float) ($cfg['pin']['cashier_discount_pct'] ?? 10);
+            if ($below || ($off > 0.0005 && $listAll > 0 && $off / $listAll * 100 > $max + 0.0001)) {
+                throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json(['error' => [
+                    'message' => 'هذا الخصم أكبر من المسموح للكاشير — يحتاج موافقة المشرف.', 'code' => 'approval_required']], 403));
+            }
+        }
+        if ($below && $cfg['below_cost'] === 'block' && ! ((($in['override'] ?? false) || ! empty($ctx['approved_by'])) && ($ctx['supervisor'] ?? false))) {
             throw ValidationException::withMessages(['below_cost' => 'لا يمكن البيع بأقل من التكلفة: '.implode('، ', array_column($below, 'name')).(($ctx['supervisor'] ?? false) ? ' — فعّل «تجاوز» للمتابعة.' : ' — يحتاج موافقة المدير.')]);
         }
         $pre = round($subtotal - $discount, 3);
@@ -337,7 +348,7 @@ class Sales
                     throw ValidationException::withMessages(['items' => 'الكمية غير كافية: '.$l['name']]);
                 }
             } else {
-                DB::table('product_variants')->where('id', $l['variant_id'])->increment('stock_qty', $q);
+                Inventory::restock((int) $l['variant_id'], $q, isset($l['unit_cost']) && $l['unit_cost'] !== null ? (float) $l['unit_cost'] : null);
             }
             Inventory::log((int) $l['variant_id'], $sign * $q, $type, 'sale', $saleId, $number, $l['unit_cost'] ?? null, $adminId);
         }
@@ -373,11 +384,11 @@ class Sales
                 'total' => $b['total'], 'paid' => $p['paid'], 'change_given' => $p['change'], 'cost_total' => $b['cost'],
                 'note' => isset($in['note']) ? mb_substr((string) $in['note'], 0, 500) : null, 'lang' => in_array($in['lang'] ?? 'ar', ['ar', 'en'], true) ? ($in['lang'] ?? 'ar') : 'ar',
                 'receipt_key' => Str::lower(Str::random(24)), 'client_ref' => ($in['client_ref'] ?? null) ?: null,
-                'meta' => json_encode(['saved' => $b['saved'], 'below_cost' => $b['below'], 'list_total' => $b['list_total']], JSON_UNESCAPED_UNICODE),
+                'meta' => json_encode(['saved' => $b['saved'], 'below_cost' => $b['below'], 'list_total' => $b['list_total']] + (! empty($ctx['approved_by']) ? ['approved_by' => (int) $ctx['approved_by']] : []), JSON_UNESCAPED_UNICODE),
                 'completed_at' => $now, 'updated_at' => $now,
             ] + (\App\Support\Has::column('pos_sales', 'delivery_fee') ? $dlv : []);
             if (! empty($in['held_id']) && ($held = DB::table('pos_sales')->where('id', $in['held_id'])->where('status', 'held')->lockForUpdate()->first())) {
-                DB::table('pos_sales')->where('id', $held->id)->update($row);
+                DB::table('pos_sales')->where('id', $held->id)->update($row + ['created_at' => $now]);   // تاريخ الفاتورة = يوم إتمامها (نفس التقارير)
                 DB::table('pos_sale_items')->where('sale_id', $held->id)->delete();
                 $id = (int) $held->id;
             } else {
@@ -606,14 +617,21 @@ class Sales
             $s = DB::table('pos_sales')->where('id', $id)->lockForUpdate()->first() ?? abort(404, 'الفاتورة غير موجودة.');
             PosConfig::locked(substr((string) $s->completed_at ?: (string) $s->created_at, 0, 10)) && abort(422, 'هذه الفترة مقفلة (قفل الشهر).');
             $num = $s->number ?: ('#'.$s->id);
-            $mv = DB::table('pos_stock_movements')->where('ref_type', 'sale')->where('ref_id', $id);
+            $mv = DB::table('pos_stock_movements')->where('ref_type', 'sale')->where('ref_id', $id)->where('type', '!=', 'damaged');
+            $soldCost = DB::table('pos_sale_items')->where('sale_id', $id)->whereNotNull('variant_id')->whereNotNull('unit_cost')->groupBy('variant_id')
+                ->selectRaw('variant_id, SUM(qty * unit_cost) / SUM(qty) as c')->pluck('c', 'variant_id');
             foreach ((clone $mv)->groupBy('variant_id')->selectRaw('variant_id, SUM(qty_change) as net')->get() as $m) {
                 $net = (int) $m->net;
-                if ($m->variant_id && $net !== 0) {
-                    DB::table('product_variants')->where('id', $m->variant_id)->increment('stock_qty', -$net);
+                if ($m->variant_id && $net < 0) {
+                    Inventory::restock((int) $m->variant_id, -$net, isset($soldCost[$m->variant_id]) ? (float) $soldCost[$m->variant_id] : null);
+                } elseif ($m->variant_id && $net > 0) {
+                    DB::table('product_variants')->where('id', $m->variant_id)->decrement('stock_qty', $net);
                 }
             }
             $mv->delete();
+            // القطع التالفة خرجت فعلاً من المخزون: تبقى حركتها كتالف بدون فاتورة
+            DB::table('pos_stock_movements')->where('ref_type', 'sale')->where('ref_id', $id)->where('type', 'damaged')
+                ->update(['ref_type' => null, 'ref_id' => null, 'note' => DB::raw("CONCAT('تالف — فاتورة محذوفة ', COALESCE(note, ''))")]);
             DB::table('pos_ledger')->where('ref_type', 'sale')->where('ref_id', $id)->delete();
             DB::table('pos_sale_payments')->where('sale_id', $id)->delete();
             self::releaseSerials(DB::table('pos_serials')->where('sale_id', $id));
@@ -636,7 +654,13 @@ class Sales
         return DB::transaction(function () use ($id, $items, $method, $reason, $ctx) {
             $s = DB::table('pos_sales')->where('id', $id)->lockForUpdate()->first() ?? abort(404, 'الفاتورة غير موجودة.');
             $s->status === 'completed' || abort(422, 'المرتجع للفواتير المكتملة فقط.');
-            PosConfig::locked(now('Asia/Kuwait')->toDateString()) && abort(422, 'هذه الفترة مقفلة (قفل الشهر).');
+            // المرتجع يُخصم من أرباح شهر الفاتورة نفسها: الفاتورة في شهر مقفل = لا مرتجع
+            $saleDay = $s->completed_at ? \Illuminate\Support\Carbon::parse($s->completed_at, 'UTC')->setTimezone('Asia/Kuwait')->toDateString() : null;
+            (PosConfig::locked(now('Asia/Kuwait')->toDateString()) || PosConfig::locked($saleDay)) && abort(422, 'هذه الفترة مقفلة (قفل الشهر).');
+            if (! ($ctx['supervisor'] ?? false) && ! (PosConfig::get()['pin']['cashier_returns'] ?? false)) {
+                throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json(['error' => [
+                    'message' => 'المرتجع يحتاج موافقة المشرف.', 'code' => 'approval_required']], 403));
+            }
             $days = (int) (PosConfig::get()['returns']['days'] ?? 14);
             if ($days > 0 && $s->completed_at && now()->diffInDays($s->completed_at, true) > $days && ! ($ctx['supervisor'] ?? false)) {
                 abort(422, "مرّ أكثر من {$days} يوماً على الفاتورة — المرتجع يحتاج موافقة المدير.");
@@ -665,6 +689,9 @@ class Sales
                     $loss += $q * (float) ($row->unit_cost ?? 0);
                 }
                 DB::table('pos_sale_items')->where('id', $row->id)->increment('returned_qty', $q);
+                if (! empty($it['damaged']) && $row->variant_id && ! $row->is_service && \App\Support\Has::column('pos_sale_items', 'damaged_qty')) {
+                    DB::table('pos_sale_items')->where('id', $row->id)->increment('damaged_qty', $q);   // تكلفته تبقى خسارة في الأرباح
+                }
                 $names[] = $row->name.' × '.$q.(! empty($it['damaged']) ? ' (تالف)' : '');
             }
             $back || throw ValidationException::withMessages(['items' => 'اختر الأصناف المرتجعة.']);
@@ -722,9 +749,12 @@ class Sales
         $items = DB::table('pos_sale_items as i')->leftJoin('product_images as im', fn ($j) => $j->on('im.product_id', '=', 'i.product_id')
             ->whereRaw('im.id = (select id from product_images where product_id = i.product_id order by sort_order, id limit 1)'))
             ->leftJoin('product_variants as v', 'v.id', '=', 'i.variant_id')
-            ->where('i.sale_id', $id)->orderBy('i.id')->get(['i.*', 'im.url as image', 'v.barcode']);
+            ->where('i.sale_id', $id)->orderBy('i.id')->get(['i.*', 'im.url as image', 'v.barcode', 'v.cost as cur_cost']);
         $pays = DB::table('pos_sale_payments as p')->leftJoin('pos_users as u', 'u.id', '=', 'p.pos_user_id')->where('p.sale_id', $id)->orderBy('p.id')->get(['p.*', 'u.name as cashier']);
         $meta = json_decode((string) $s->meta, true) ?: [];
+        if (! $seesCost && ! empty($meta['below_cost'])) {
+            $meta['below_cost'] = array_map(fn ($x) => ['name' => $x['name'] ?? ''], (array) $meta['below_cost']);   // بدون التكلفة للكاشير
+        }
         $due = $s->status === 'completed' ? round(max(0, (float) $s->total - (float) $s->refunded - (float) $s->paid), 3) : 0;
         // الكفالة تبدأ من يوم البيع (بتوقيت الكويت) ومدتها بالأشهر من تاريخ الانتهاء المحفوظ على السطر
         $wStart = \Illuminate\Support\Carbon::parse($s->completed_at ?: $s->created_at)->timezone('Asia/Kuwait')->startOfDay();
@@ -742,7 +772,7 @@ class Sales
             'receipt_url' => $s->receipt_key ? url('/r/'.$s->receipt_key) : null,
             'items' => $items->map(fn ($i) => array_merge([
                 'id' => (int) $i->id, 'product_id' => $i->product_id, 'variant_id' => $i->variant_id, 'name' => $i->name, 'variant' => $i->variant_name, 'sku' => $i->sku,
-                'barcode' => $i->barcode, 'qty' => (int) $i->qty, 'returned_qty' => (int) $i->returned_qty, 'list_price' => (float) $i->list_price,
+                'barcode' => $i->barcode, 'qty' => (int) $i->qty, 'returned_qty' => (int) $i->returned_qty, 'damaged_qty' => (int) ($i->damaged_qty ?? 0), 'list_price' => (float) $i->list_price,
                 'unit_price' => (float) $i->unit_price, 'discount' => (float) $i->discount, 'line_total' => (float) $i->line_total, 'is_service' => (bool) $i->is_service,
                 'note' => $i->note, 'image' => $i->image ? ltrim($i->image, '/') : null,
                 'serials' => json_decode($i->serials ?? '[]', true) ?: [], 'warranty_until' => $i->warranty_until ?? null,
@@ -752,7 +782,7 @@ class Sales
                 'tendered' => $p->tendered !== null ? (float) $p->tendered : null, 'kind' => $p->kind, 'ref' => $p->ref, 'at' => $p->created_at, 'cashier' => $p->cashier])->all(),
         ];
         if ($seesCost) {
-            $cost = $items->sum(fn ($i) => ($i->qty - $i->returned_qty) * (float) ($i->unit_cost ?? 0));
+            $cost = $items->sum(fn ($i) => ($i->qty - $i->returned_qty + (int) ($i->damaged_qty ?? 0)) * (float) ($i->unit_cost ?? $i->cur_cost ?? 0));
             $out['cost'] = round($cost, 3);
             // الربح = المبيعات (مع رسوم التوصيل) − تكلفة القطع − أجرة المندوب
             $out['delivery_cost'] = isset($s->delivery_cost) ? (float) $s->delivery_cost : null;

@@ -157,6 +157,8 @@
 - الرأس `X-POS-User: <token>` بعد الدخول، .
 - إذا كان «PIN إلزامي» مفعّلاً: كل الواجهات (إلا `boot` و `pin/*`) ترجع `423` و `code: "pin_required"` ← اعرض شاشة الرمز.
 - دور `cashier` يُسمح له فقط بـ: `sell/*`, `sales*`, `customers*`, `products/lookup`, `search`؛ وباقي المسارات `403`. الكاشير لا يرى `cost` أبداً.
+- الكاشير والمشرف بالرمز: لا حذف نهائي (`DELETE`، `bulk-delete`، `purge` — عدا `sales/held/{id}`)، ولا تعديل `settings`/`cashiers`، ولا أي واجهة خارج `systempos` (`403 cashier_only`). على الويب الرمز مربوط بجلسة اللوحة، وبعد خروج كاشير يبقى الجهاز `423 pin_required` حتى رمز أو كلمة مرور المالك (`pin/reset`).
+- **موافقة المشرف:** `403` و `code: "approval_required"` (خصم الكاشير أكبر من `pin.cashier_discount_pct`، أو أقل من التكلفة، أو مرتجع بدون `pin.cashier_returns`) ← اطلب رمز مشرف/مدير وأعد نفس الطلب مع الرأس `X-POS-Approve: <pin>`.
 
 | الطلب | الوصف |
 |---|---|

@@ -54,6 +54,12 @@ class Reports
         return $this->cfg['online_profit'] === 'completed' ? $q->where('o.status', 'completed') : $q->whereNotIn('o.status', ['cancelled', 'refunded']);
     }
 
+    /** الكمية الداخلة في تكلفة المبيعات: المباعة − المرتجعة + التالفة (التالف رجع فلوسه للعميل وقطعته خسارة) */
+    public static function kq(): string
+    {
+        return \App\Support\Has::column('pos_sale_items', 'damaged_qty') ? '(i.qty - i.returned_qty + i.damaged_qty)' : '(i.qty - i.returned_qty)';
+    }
+
     /** تعبيرات SQL لرسوم التوصيل وأجرة المندوب في فواتير المحل (قبل migration delivery_cost = صفر) */
     private static function posDelivery(): array
     {
@@ -74,13 +80,15 @@ class Reports
         $pos = $this->posSales($from, $to);
         // التوصيل: رسوم التوصيل على العميل وأجرة المندوب/شركة الشحن — تُحسب فقط حيث سُجّلت الأجرة (الطلبات الجديدة)
         [$pFee, $pCost] = self::posDelivery();
-        $posRow = (clone $pos)->selectRaw("COUNT(*) as n, COALESCE(SUM(s.total - s.refunded - {$pFee}),0) as revenue, COALESCE(SUM(s.discount),0) as discount,
-            COALESCE(SUM({$pFee}),0) as dfee, COALESCE(SUM({$pCost}),0) as dcost, COALESCE(SUM(CASE WHEN {$pCost} > 0 OR {$pFee} > 0 THEN 1 ELSE 0 END),0) as dn")->first();
+        // المرتجع يرجّع حصة من رسوم التوصيل بنفس نسبته (Sales::returnItems): الباقي من الرسوم = الرسوم × (الصافي ÷ الإجمالي)
+        $keep = '(CASE WHEN s.total > 0 THEN (s.total - s.refunded) / s.total ELSE 1 END)';
+        $posRow = (clone $pos)->selectRaw("COUNT(*) as n, COALESCE(SUM(s.total - s.refunded - {$pFee} * {$keep}),0) as revenue, COALESCE(SUM(s.discount),0) as discount,
+            COALESCE(SUM({$pFee} * {$keep}),0) as dfee, COALESCE(SUM({$pCost}),0) as dcost, COALESCE(SUM(CASE WHEN {$pCost} > 0 OR {$pFee} > 0 THEN 1 ELSE 0 END),0) as dn")->first();
         $posCost = (float) DB::table('pos_sale_items as i')->joinSub((clone $pos)->select('s.id'), 'x', 'x.id', '=', 'i.sale_id')
             ->leftJoin('product_variants as v', 'v.id', '=', 'i.variant_id')
-            ->selectRaw('COALESCE(SUM((i.qty - i.returned_qty) * COALESCE(i.unit_cost, v.cost, 0)),0) as c')->value('c');
+            ->selectRaw('COALESCE(SUM('.self::kq().' * COALESCE(i.unit_cost, v.cost, 0)),0) as c')->value('c');
         [$a, $b] = self::utc($from, $to);
-        $posFees = (float) DB::table('pos_sale_payments')->where('created_at', '>=', $a)->where('created_at', '<', $b)->sum('fee');
+        $posFees = (float) self::feesQuery($a, $b)->sum('p.fee');
 
         $on = $this->onlineOrders($from, $to);
         // رسوم الشحن تدخل فقط مع أجرتها (orders.delivery_cost)؛ الطلبات القديمة بدون أجرة: لا تُضاف ولا تُخصم
@@ -140,6 +148,13 @@ class Reports
         return $out;
     }
 
+    /** عمولات الدفع (كي نت/بطاقة) المسجّلة في الفترة — بدون الفواتير الملغاة (رجع المبلغ كاملاً) */
+    private static function feesQuery(string $a, string $b)
+    {
+        return DB::table('pos_sale_payments as p')->join('pos_sales as s', 's.id', '=', 'p.sale_id')->where('s.status', '!=', 'void')
+            ->where('p.created_at', '>=', $a)->where('p.created_at', '<', $b);
+    }
+
     /** المبيعات والربح الإجمالي لكل يوم */
     public function series(string $from, string $to): array
     {
@@ -163,7 +178,7 @@ class Reports
         }
         foreach (DB::table('pos_sale_items as i')->joinSub((clone $this->posSales($from, $to))->select('s.id', 's.completed_at'), 'x', 'x.id', '=', 'i.sale_id')
             ->leftJoin('product_variants as v', 'v.id', '=', 'i.variant_id')
-            ->groupByRaw(self::kwDate('x.completed_at'))->selectRaw(self::kwDate('x.completed_at').' as d, SUM((i.qty - i.returned_qty) * COALESCE(i.unit_cost, v.cost, 0)) as c')->get() as $r) {
+            ->groupByRaw(self::kwDate('x.completed_at'))->selectRaw(self::kwDate('x.completed_at').' as d, SUM('.self::kq().' * COALESCE(i.unit_cost, v.cost, 0)) as c')->get() as $r) {
             isset($days[$r->d]) && $days[$r->d]['profit'] -= (float) $r->c;
         }
         $ko = self::kwDate('o.created_at');
@@ -193,9 +208,8 @@ class Reports
         $pos = DB::table('pos_sale_items as i')->joinSub((clone $this->posSales($from, $to))->select('s.id', 's.subtotal', 's.total', ...self::posFeeCol()), 's', 's.id', '=', 'i.sale_id')
             ->leftJoin('product_variants as v', 'v.id', '=', 'i.variant_id')->where('i.qty', '>', 0)
             ->selectRaw("i.product_id, i.variant_id, MAX(i.name) as name, 'pos' as src, SUM(i.qty - i.returned_qty) as qty,
-                SUM(i.line_total * (i.qty - i.returned_qty) / i.qty * (CASE WHEN s.subtotal > 0 THEN (s.total - COALESCE(s.delivery_fee, 0)) / s.subtotal ELSE 1 END)
-                    + COALESCE(COALESCE(s.delivery_fee, 0) * i.line_total / NULLIF(s.subtotal, 0), 0)) as revenue,
-                SUM((i.qty - i.returned_qty) * COALESCE(i.unit_cost, v.cost, 0) + COALESCE(COALESCE(s.delivery_cost, 0) * i.line_total / NULLIF(s.subtotal, 0), 0)) as cost,
+                SUM(i.line_total * (i.qty - i.returned_qty) / i.qty * (CASE WHEN s.subtotal > 0 THEN s.total / s.subtotal ELSE 1 END)) as revenue,
+                SUM(".self::kq()." * COALESCE(i.unit_cost, v.cost, 0) + COALESCE(COALESCE(s.delivery_cost, 0) * i.line_total / NULLIF(s.subtotal, 0), 0)) as cost,
                 SUM((i.qty - i.returned_qty) * i.list_price) as list_value,
                 SUM(CASE WHEN i.unit_cost IS NULL AND v.cost IS NULL AND i.is_service = 0 THEN 1 ELSE 0 END) as no_cost")
             ->groupBy('i.product_id', 'i.variant_id');
@@ -257,9 +271,8 @@ class Reports
             ->groupBy('s.id', 's.number', 's.completed_at', 's.customer_name', 's.customer_phone')
             ->selectRaw("'pos' as src, s.id, s.number, s.completed_at as at, COALESCE(s.customer_name, s.customer_phone) as customer,
                 MAX(i.variant_name) as variant, SUM(i.qty - i.returned_qty) as qty, SUM(i.returned_qty) as returned,
-                SUM(i.line_total * (i.qty - i.returned_qty) / i.qty * (CASE WHEN s.subtotal > 0 THEN (s.total - COALESCE(s.delivery_fee, 0)) / s.subtotal ELSE 1 END)
-                    + COALESCE(COALESCE(s.delivery_fee, 0) * i.line_total / NULLIF(s.subtotal, 0), 0)) as revenue,
-                SUM((i.qty - i.returned_qty) * COALESCE(i.unit_cost, v.cost, 0) + COALESCE(COALESCE(s.delivery_cost, 0) * i.line_total / NULLIF(s.subtotal, 0), 0)) as cost");
+                SUM(i.line_total * (i.qty - i.returned_qty) / i.qty * (CASE WHEN s.subtotal > 0 THEN s.total / s.subtotal ELSE 1 END)) as revenue,
+                SUM(".self::kq()." * COALESCE(i.unit_cost, v.cost, 0) + COALESCE(COALESCE(s.delivery_cost, 0) * i.line_total / NULLIF(s.subtotal, 0), 0)) as cost");
         $on = DB::table('order_items as i')->joinSub((clone $this->onlineOrders($from, $to))->select('o.id', 'o.order_number', 'o.created_at', 'o.subtotal', 'o.discount', 'o.customer_name', 'o.shipping_fee', 'o.delivery_cost'), 'o', 'o.id', '=', 'i.order_id')
             ->leftJoin('product_variants as v', 'v.id', '=', 'i.variant_id')->where('i.product_id', $pid)
             ->groupBy('o.id', 'o.order_number', 'o.created_at', 'o.customer_name')
@@ -307,7 +320,7 @@ class Reports
             ->leftJoin('product_variants as v', 'v.id', '=', 'i.variant_id')
             ->groupBy('s.id', 's.number', 's.completed_at', 's.total', 's.refunded', 's.customer_name', 's.customer_phone')
             ->selectRaw("'pos' as src, s.id, s.number, s.completed_at as at, s.total - s.refunded as revenue,
-                SUM((i.qty - i.returned_qty) * COALESCE(i.unit_cost, v.cost, 0)) + MAX({$pCost}) as cost, COALESCE(s.customer_name, s.customer_phone) as customer");
+                SUM(".self::kq()." * COALESCE(i.unit_cost, v.cost, 0)) + MAX({$pCost}) as cost, COALESCE(s.customer_name, s.customer_phone) as customer");
         $on = DB::table('order_items as i')->joinSub((clone $this->onlineOrders($from, $to))->select('o.*'), 'o', 'o.id', '=', 'i.order_id')
             ->leftJoin('product_variants as v', 'v.id', '=', 'i.variant_id')
             ->groupBy('o.id', 'o.order_number', 'o.created_at', 'o.subtotal', 'o.discount', 'o.customer_name', 'o.shipping_fee', 'o.delivery_cost')
@@ -462,9 +475,8 @@ class Reports
             ->leftJoin('product_variants as v', 'v.id', '=', 'i.variant_id')->leftJoin('pos_users as u', 'u.id', '=', 's.pos_user_id')->leftJoin('admins as ad', 'ad.id', '=', 's.admin_id')
             ->where('i.qty', '>', 0)
             ->selectRaw("{$k} as k, {$who} as name, s.id as sale_id, i.product_id, i.name as item, i.qty - i.returned_qty as qty,
-                i.line_total * (i.qty - i.returned_qty) / i.qty * (CASE WHEN s.subtotal > 0 THEN (s.total - COALESCE(s.delivery_fee, 0)) / s.subtotal ELSE 1 END)
-                    + COALESCE(COALESCE(s.delivery_fee, 0) * i.line_total / NULLIF(s.subtotal, 0), 0) as revenue,
-                (i.qty - i.returned_qty) * COALESCE(i.unit_cost, v.cost, 0) + COALESCE(COALESCE(s.delivery_cost, 0) * i.line_total / NULLIF(s.subtotal, 0), 0) as cost,
+                i.line_total * (i.qty - i.returned_qty) / i.qty * (CASE WHEN s.subtotal > 0 THEN s.total / s.subtotal ELSE 1 END) as revenue,
+                ".self::kq()." * COALESCE(i.unit_cost, v.cost, 0) + COALESCE(COALESCE(s.delivery_cost, 0) * i.line_total / NULLIF(s.subtotal, 0), 0) as cost,
                 CASE WHEN i.unit_cost IS NULL AND v.cost IS NULL AND i.is_service = 0 THEN 1 ELSE 0 END as no_cost");
         $q = DB::query()->fromSub($items, 'x')->when($key, fn ($w) => $w->where('x.k', $key));
         $rows = (clone $q)->groupBy('x.k')->selectRaw('x.k, MAX(x.name) as name, COUNT(DISTINCT x.sale_id) as n, SUM(x.qty) as qty, SUM(x.revenue) as revenue, SUM(x.cost) as cost, SUM(x.no_cost) as no_cost')
@@ -488,18 +500,28 @@ class Reports
             $general = (float) DB::table('pos_expenses')->whereBetween('spent_on', [$from, $to])->sum('amount');
         }
 
-        $list = $rows->values()->map(function ($r) use ($exp) {
+        // عمولات الدفع على فواتير كل كاشير (نفس تبويب الأرباح)
+        [$a, $b] = self::utc($from, $to);
+        $fees = self::feesQuery($a, $b)->groupByRaw($k)->selectRaw("{$k} as k, SUM(p.fee) as f")->pluck('f', 'k');
+        foreach ($fees as $fk => $f) {
+            if ((float) $f > 0 && ! $rows->has($fk) && (! $key || $key === $fk)) {
+                $rows[$fk] = (object) ['k' => $fk, 'name' => str_starts_with($fk, 'u') ? DB::table('pos_users')->where('id', (int) substr($fk, 1))->value('name') : DB::table('admins')->where('id', (int) substr($fk, 1))->value('name'),
+                    'n' => 0, 'qty' => 0, 'revenue' => 0, 'cost' => 0, 'no_cost' => 0];
+            }
+        }
+        $list = $rows->values()->map(function ($r) use ($exp, $fees) {
             $rev = (float) $r->revenue;
             $cost = (float) $r->cost;
             $x = (float) ($exp[$r->k] ?? 0);
+            $f = (float) ($fees[$r->k] ?? 0);
 
-            return ['key' => $r->k, 'name' => $r->name, 'count' => (int) $r->n, 'qty' => (int) $r->qty, 'sales' => round($rev, 3), 'cost' => round($cost, 3),
-                'profit' => round($rev - $cost, 3), 'expenses' => round($x, 3), 'net' => round($rev - $cost - $x, 3), 'no_cost' => (int) $r->no_cost];
+            return ['key' => $r->k, 'name' => $r->name ?? '—', 'count' => (int) $r->n, 'qty' => (int) $r->qty, 'sales' => round($rev, 3), 'cost' => round($cost, 3),
+                'profit' => round($rev - $cost, 3), 'expenses' => round($x, 3), 'fees' => round($f, 3), 'net' => round($rev - $cost - $x - $f, 3), 'no_cost' => (int) $r->no_cost];
         })->sortByDesc('sales')->values();
 
         $sum = fn ($f) => round($list->sum($f), 3);
         $out = ['cashiers' => $list, 'totals' => ['count' => (int) $list->sum('count'), 'sales' => $sum('sales'), 'cost' => $sum('cost'), 'profit' => $sum('profit'),
-            'expenses' => $sum('expenses'), 'general_expenses' => round($general, 3), 'net' => round($list->sum('profit') - $list->sum('expenses') - ($key ? 0 : $general), 3)]];
+            'expenses' => $sum('expenses'), 'fees' => $sum('fees'), 'general_expenses' => round($general, 3), 'net' => round($list->sum('profit') - $list->sum('expenses') - $list->sum('fees') - ($key ? 0 : $general), 3)]];
         if ($key) {
             $out['cashier'] = $list->first();
             $out['products'] = (clone $q)->groupBy('x.product_id')
@@ -527,7 +549,7 @@ class Reports
         $done = $base()->where('s.status', 'completed')->where('s.completed_at', '>=', $a)->where('s.completed_at', '<', $b);
         $cashiers = (clone $done)->groupBy('s.pos_user_id', 's.admin_id')
             ->selectRaw("s.pos_user_id, s.admin_id, MAX({$who}) as name, COUNT(*) as n, SUM(s.total) as total, SUM(s.discount) as discount, SUM(s.refunded) as refunded,
-                SUM(s.total - s.refunded - s.cost_total - {$pCost}) as profit, SUM(CASE WHEN s.discount > 0 THEN 1 ELSE 0 END) as discounted")
+                SUM(s.total - s.refunded - {$pCost} - (SELECT COALESCE(SUM(".self::kq()." * COALESCE(i.unit_cost, v.cost, 0)), 0) FROM pos_sale_items i LEFT JOIN product_variants v ON v.id = i.variant_id WHERE i.sale_id = s.id)) as profit, SUM(CASE WHEN s.discount > 0 THEN 1 ELSE 0 END) as discounted")
             ->orderByDesc('total')->get();
         $voidQ = $base()->leftJoin('admins as vb', 'vb.id', '=', 's.voided_by')->where('s.status', 'void')->where('s.voided_at', '>=', $a)->where('s.voided_at', '<', $b);
         $voidBy = (clone $voidQ)->groupBy('s.pos_user_id', 's.admin_id')->selectRaw('s.pos_user_id, s.admin_id, COUNT(*) as n, SUM(s.total) as t')->get();

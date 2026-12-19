@@ -110,6 +110,43 @@ class Inventory
     }
 
     /**
+     * الكمية من نموذج تعديل فُتح قبل قليل: $was = الكمية وقت فتح النموذج. لو تغيّرت بعدها (بيع/مرتجع وهو مفتوح)
+     * نطبّق فرق المستخدم فقط على الكمية الحالية بدل الكتابة فوقها (كانت ترجع القطعة المباعة للمخزون).
+     */
+    public static function freshQty(int $current, int $form, $was): int
+    {
+        if ($was === null || $was === '' || ! is_numeric($was) || (int) $was === $current) {
+            return $form;
+        }
+
+        return max(0, min(1000000, $current + ($form - (int) $was)));
+    }
+
+    /**
+     * يرجّع قطعاً للمخزون (مرتجع/إلغاء/حذف فاتورة) بتكلفتها وقت البيع: متوسط التكلفة يُعاد حسابه
+     * (بدونها كانت ترجع بالمتوسط الحالي فيتغير رأس المال). بدون تكلفة معروفة = زيادة الكمية فقط. داخل معاملة.
+     */
+    public static function restock(int $variantId, int $qty, ?float $unitCost): void
+    {
+        if ($qty <= 0) {
+            return;
+        }
+        $v = DB::table('product_variants')->where('id', $variantId)->lockForUpdate()->first(['id', 'product_id', 'stock_qty', 'cost']);
+        if (! $v) {
+            return;
+        }
+        $old = max(0, (int) $v->stock_qty);
+        $upd = ['stock_qty' => (int) $v->stock_qty + $qty, 'updated_at' => now()];
+        if ($unitCost !== null) {
+            $upd['cost'] = round($old > 0 && $v->cost !== null ? ($old * (float) $v->cost + $qty * $unitCost) / ($old + $qty) : ($v->cost === null || $old === 0 ? $unitCost : (float) $v->cost), 3);
+        }
+        DB::table('product_variants')->where('id', $variantId)->update($upd);
+        if (isset($upd['cost'])) {
+            self::priceChanged((int) $v->product_id, $variantId, 'cost', $v->cost !== null ? (float) $v->cost : null, $upd['cost'], 'return');
+        }
+    }
+
+    /**
      * يضبط الكمية على رقم محدد (جرد/تعديل يدوي) ويسجّل الفرق. يجب أن يُستدعى داخل معاملة.
      * يرجع الفرق (موجب = زيادة).
      */
@@ -147,6 +184,28 @@ class Inventory
             'product_id' => $productId, 'variant_id' => $variantId, 'field' => $field,
             'old_value' => $o, 'new_value' => $n, 'source' => $source, 'admin_id' => self::adminId(), 'created_at' => now(),
         ]);
+        if ($field === 'cost' && $o === null && $n !== null) {
+            self::fillMissingCost($variantId, $n);
+        }
+    }
+
+    /**
+     * أول تكلفة تُسجَّل لمنتج: الفواتير اللي انباعت قبلها بدون تكلفة تأخذ هذه التكلفة وتثبت عليها
+     * (لا تتغير أرباحها كل ما تغيّر متوسط التكلفة لاحقاً، وصفحة الفاتورة = القائمة = التقارير).
+     */
+    public static function fillMissingCost(int $variantId, float $cost): void
+    {
+        if (! self::complete()) {
+            return;
+        }
+        $sales = DB::table('pos_sale_items')->where('variant_id', $variantId)->whereNull('unit_cost')->where('is_service', false)->distinct()->pluck('sale_id');
+        if ($sales->isEmpty()) {
+            return;
+        }
+        DB::table('pos_sale_items')->where('variant_id', $variantId)->whereNull('unit_cost')->where('is_service', false)->update(['unit_cost' => $cost]);
+        foreach ($sales as $sid) {
+            DB::table('pos_sales')->where('id', $sid)->update(['cost_total' => round((float) DB::table('pos_sale_items')->where('sale_id', $sid)->selectRaw('COALESCE(SUM(qty * COALESCE(unit_cost, 0)), 0) as c')->value('c'), 3)]);
+        }
     }
 
     /** يقارن صف المتغير قبل/بعد ويسجّل تغيّر السعر والتكلفة والكمية (للتعديلات من لوحة التحكم) */

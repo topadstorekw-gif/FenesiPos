@@ -233,7 +233,10 @@ class AuthController extends Controller
                 'see_cost' => false,          // حساب الكاشير لا يرى التكلفة ولا الأرباح (Base::seesCost)
                 'void' => $sup,               // إلغاء الفاتورة: مشرف/مدير (SaleController::void)
                 'override' => $sup,           // الخصم الكبير والبيع بأقل من التكلفة
-                'returns' => true,            // المرتجع مسموح لكل كاشير (SaleController::returnItems)
+                // المرتجع: المشرف/المدير، أو الكاشير إذا سمح المالك (pin.cashier_returns)؛ وإلا يحتاج رمز مشرف (الرأس X-POS-Approve)
+                'returns' => $sup || (bool) (\App\Services\Systempos\PosConfig::get()['pin']['cashier_returns'] ?? false),
+                'discount_pct' => $sup ? 100 : (float) (\App\Services\Systempos\PosConfig::get()['pin']['cashier_discount_pct'] ?? 10),   // أكبر خصم بدون موافقة
+                'approve_header' => 'X-POS-Approve',   // 403 code=approval_required ← رمز مشرف/مدير في هذا الرأس ثم إعادة الطلب
                 'collect' => true,            // تحصيل الآجل
                 'delete' => false,            // الحذف النهائي للمالك فقط
             ],

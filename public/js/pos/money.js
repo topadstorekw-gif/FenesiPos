@@ -223,6 +223,8 @@
         ${tgl('receipt.show_cashier', 'اسم الكاشير', '', r.show_cashier)}${tgl('receipt.show_customer', 'اسم وجوال العميل', '', r.show_customer)}${tgl('receipt.auto_print', 'طباعة تلقائية بعد الدفع', '', r.auto_print)}</div>
         ${fl('نص رسالة واتساب للفاتورة', `<textarea name="receipt.whatsapp_text">${esc(r.whatsapp_text)}</textarea>`, 'المتغيرات: {store} {number} {total} {link} {name}')}</div>
       <div class="card"><h3>🔐 الكاشير والأمان</h3>${tgl('pin.required', 'رمز PIN إلزامي', 'كل من يستخدم نقطة البيع يدخل رمزه — الكاشير يرى البيع فقط', c.pin.required)}
+        <div class="f2" style="margin-top:12px">${fl('أكبر خصم للكاشير بدون موافقة المشرف (%)', n('pin.cashier_discount_pct', c.pin.cashier_discount_pct ?? 10, '0.5'), 'أكثر منه أو بأقل من التكلفة = رمز مشرف')}</div>
+        <div class="f" style="margin-top:12px">${tgl('pin.cashier_returns', 'الكاشير يسوي مرتجع بدون مشرف', 'مطفي = المرتجع يحتاج رمز مشرف أو مدير', !!c.pin.cashier_returns)}</div>
         <div class="f2" style="margin-top:12px">${fl('خروج تلقائي بعد (دقائق بدون استخدام)', n('pin.idle_minutes', c.pin.idle_minutes, '1'), '0 = بدون')}<div class="fl"><span>الكاشيرية</span><button type="button" class="btn o" data-go="cashiers">إدارة الكاشيرية</button></div></div></div>
       <div class="card"><h3>⚠️ تنبيه المالك</h3><div class="f2">${fl('خصم أكبر من %', n('alerts.discount_pct', c.alerts.discount_pct, '1'))}</div>
         <div class="f" style="margin-top:12px">${tgl('alerts.void', 'إلغاء فاتورة', '', c.alerts.void)}${tgl('alerts.below_cost', 'بيع بأقل من التكلفة', '', c.alerts.below_cost)}

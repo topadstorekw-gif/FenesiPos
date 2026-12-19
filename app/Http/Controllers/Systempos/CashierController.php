@@ -153,8 +153,16 @@ class CashierController extends Base
             'device' => mb_substr((string) $request->input('device', $request->userAgent()), 0, 120), 'last_seen_at' => now(), 'created_at' => now()]);
         DB::table('pos_users')->where('id', $found->id)->update(['last_login_at' => now(), 'failed' => 0]);
         // إنهاء جلسة الكاشير السابق على نفس الجهاز (التبديل)
-        if ($old = (string) $request->header('X-POS-User')) {
+        foreach (array_unique(array_filter([(string) $request->header('X-POS-User'), $request->hasSession() ? (string) $request->session()->get(\App\Http\Middleware\PosCashier::SESSION, '') : ''])) as $old) {
             DB::table('pos_sessions')->where('token_hash', hash('sha256', $old))->delete();
+        }
+        // الويب: الكاشير مربوط بجلسة اللوحة نفسها (حذف الرأس لا يرجّع صلاحيات المالك)
+        if ($request->hasSession()) {
+            $request->session()->put(\App\Http\Middleware\PosCashier::SESSION, $token);
+            // جهاز دخل عليه كاشير/مشرف = جهاز كاشير: بعد خروجه يبقى مقفلاً حتى رمز أو كلمة مرور المالك
+            if ($found->role !== 'manager') {
+                $request->session()->put(\App\Http\Middleware\PosCashier::SESSION_LOCK, true);
+            }
         }
         Sales::activity('pin.login', 'pos_user', $found->id, ['name' => $found->name], ['pos_user_id' => $found->id] + $this->ctx($request));
 
@@ -165,8 +173,16 @@ class CashierController extends Base
     /** POST systempos/pin/logout */
     public function logout(Request $request): JsonResponse
     {
-        if ($t = (string) $request->header('X-POS-User')) {
+        $u = \App\Http\Middleware\PosCashier::resolve($request);
+        foreach (array_unique(array_filter([(string) $request->header('X-POS-User'), $request->hasSession() ? (string) $request->session()->get(\App\Http\Middleware\PosCashier::SESSION, '') : ''])) as $t) {
             DB::table('pos_sessions')->where('token_hash', hash('sha256', $t))->delete();
+        }
+        if ($request->hasSession()) {
+            $request->session()->forget(\App\Http\Middleware\PosCashier::SESSION);
+            // خروج كاشير/مشرف: الجهاز يبقى مقفلاً (رمز PIN أو كلمة مرور المالك) — لا يرجع لصلاحيات المالك تلقائياً
+            if ($u && $u->role !== 'manager') {
+                $request->session()->put(\App\Http\Middleware\PosCashier::SESSION_LOCK, true);
+            }
         }
 
         return response()->json(['message' => 'تم الخروج.']);
@@ -181,6 +197,16 @@ class CashierController extends Base
         }
         if (! Hash::check((string) $request->input('password'), $admin->password)) {
             throw ValidationException::withMessages(['password' => 'كلمة المرور غير صحيحة.']);
+        }
+        // الجهاز مقفل بعد خروج كاشير: كلمة مرور المالك تفتحه فقط (بدون إيقاف «PIN إلزامي»)
+        if (\App\Http\Middleware\PosCashier::locked($request) && ! PosConfig::get()['pin']['required']) {
+            $request->session()->forget(\App\Http\Middleware\PosCashier::SESSION_LOCK);
+            Sales::activity('pin.unlock', null, null, [], $this->ctx($request));
+
+            return response()->json(['message' => 'تم فتح الجهاز.']);
+        }
+        if ($request->hasSession()) {
+            $request->session()->forget(\App\Http\Middleware\PosCashier::SESSION_LOCK);
         }
         PosConfig::set(['pin' => ['required' => false]]);
         Sales::activity('pin.reset', null, null, [], $this->ctx($request));
@@ -197,7 +223,7 @@ class CashierController extends Base
 
         $has = DB::table('pos_users')->where('is_active', true)->exists();
 
-        return response()->json(['required' => (bool) $cfg['required'] && $has, 'idle_minutes' => (int) $cfg['idle_minutes'],
+        return response()->json(['required' => ((bool) $cfg['required'] && $has) || (! $u && \App\Http\Middleware\PosCashier::locked($request)), 'idle_minutes' => (int) $cfg['idle_minutes'],
             'has_cashiers' => $has, 'account' => (bool) $request->attributes->get('pos_account'),
             'user' => $u ? ['id' => $u->id, 'name' => $u->name, 'role' => $u->role, 'role_label' => self::ROLES[$u->role] ?? $u->role] : null]);
     }

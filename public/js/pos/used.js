@@ -109,7 +109,7 @@
       f.onsubmit = e => { e.preventDefault(); $('[data-save]', s.el).click(); };
       $('[data-save]', s.el).onclick = e => busy(e.currentTarget, async () => {
         if (up) await up;   // انتظار رفع الصورة
-        const body = { name: f.name.value.trim(), ram: r || '', cost: f.cost.value, price: f.price.value, qty: f.qty.value, serials: f.serials.value, warranty: f.warranty.checked, warranty_months: f.warranty.checked ? f.warranty_months.value : 0 };
+        const body = { name: f.name.value.trim(), ram: r || '', cost: f.cost.value, price: f.price.value, qty: f.qty.value, qty_was: d ? d.stock : undefined, serials: f.serials.value, warranty: f.warranty.checked, warranty_months: f.warranty.checked ? f.warranty_months.value : 0 };
         if (mediaId) body.media_id = mediaId; else if (rmImg) body.remove_image = true;
         try {
           const res = d ? await Api.post('used/' + d.id, body) : await Api.post('used', body);

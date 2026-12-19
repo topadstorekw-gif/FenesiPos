@@ -201,13 +201,14 @@
   // ===== المبيعات والأرباح حسب الكاشير (reports/cashiers): المبيعات، رأس المال (تكلفة المباع)، الربح، مصاريفه، الصافي =====
   const totBox = (t, general) => {
     const line = (l, val, cls = '') => `<div class="${cls}"><span>${l}</span><b dir="ltr">${money(val)}</b></div>`;
-    const before = t.profit, exp = t.expenses + (general ? t.general_expenses : 0);
+    const before = t.profit, exp = t.expenses + (t.fees || 0) + (general ? t.general_expenses : 0);
     return `<div class="card" style="margin-top:12px"><h3>المجموع</h3><div class="tot">
       ${line('المبيعات', t.sales)}
       ${line('رأس المال (تكلفة البضاعة المباعة)', -t.cost)}
       ${line('الربح قبل المصاريف', before, 'big ' + neg(before))}
       ${t.expenses > 0.0005 || !general ? line(general ? 'مصاريف الكاشيرية' : 'مصاريف هذا الكاشير', -t.expenses) : ''}
       ${general && t.general_expenses > 0.0005 ? line('مصاريف عامة (بدون كاشير)', -t.general_expenses) : ''}
+      ${(t.fees || 0) > 0.0005 ? line('عمولات الدفع (كي نت/بطاقة)', -t.fees) : ''}
       ${line('الربح بعد المصاريف', before - exp, 'big ' + neg(before - exp))}
     </div></div>`;
   };
@@ -219,7 +220,7 @@
     body.innerHTML = rows.length ? `<div class="list">${rows.map(r => `<button class="li" data-ck="${esc(r.key)}">
         <span class="th rq-th"><span>${esc((r.name || '؟').trim().charAt(0))}</span></span>
         <span class="tx"><b>${esc(r.name)}</b><small>${item('فواتير', int(r.count))}${item('مبيعات', money(r.sales))}${item('رأس المال', money(r.cost))}${r.expenses > 0.0005 ? item('مصاريف', money(r.expenses)) : ''}${r.no_cost ? '<span class="badge y">بدون تكلفة</span>' : ''}</small></span>
-        <span class="end"><b class="${neg(r.profit)}">${money(r.profit)}</b><small>${r.expenses > 0.0005 ? 'بعد المصاريف ' + money(r.net) : 'ربح'}</small></span></button>`).join('')}</div>
+        <span class="end"><b class="${neg(r.profit)}">${money(r.profit)}</b><small>${r.expenses > 0.0005 || (r.fees || 0) > 0.0005 ? 'بعد المصاريف ' + money(r.net) : 'ربح'}</small></span></button>`).join('')}</div>
       ${totBox(d.totals, true)}
       <p class="muted small" style="margin-top:8px">اضغط على الكاشير لترى مبيعاته حسب المنتج ومصاريفه. مبيعات المحل فقط. رأس المال = تكلفة البضاعة المباعة. لتسجيل مصروف على كاشير: المصاريف ← «على الكاشير».</p>`
       : emptyState('لا توجد مبيعات للكاشيرية في هذه الفترة.');

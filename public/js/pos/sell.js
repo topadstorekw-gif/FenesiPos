@@ -743,6 +743,8 @@
         lockEl.remove(); lockEl = null; document.documentElement.classList.remove('locked');
         document.removeEventListener('keydown', kb);
         toast('أهلاً ' + r.user.name, 'ok');
+        // تبدّل نوع المستخدم (كاشير ↔ مدير) على جهاز المالك: نعيد تحميل اللوحة بالقائمة المناسبة
+        if (window.AdminMe?.role !== 'cashier' && (r.user.role !== 'manager') !== document.documentElement.classList.contains('cashier-acct')) { setTimeout(() => location.reload(), 400); return; }
         P.buildNav(); P.route();
         armIdle(r.idle_minutes);
       } catch (e) { pin = ''; paint(); $('.pin-err', lockEl).textContent = e.message; lockEl.querySelector('.pin-box').classList.add('shake'); setTimeout(() => lockEl?.querySelector('.pin-box').classList.remove('shake'), 400); }

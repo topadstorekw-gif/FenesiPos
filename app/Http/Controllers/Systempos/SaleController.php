@@ -113,7 +113,9 @@ class SaleController extends Base
     {
         $b = Sales::build($request->all(), $this->ctx($request), false);
 
-        return response()->json(['subtotal' => $b['subtotal'], 'discount' => $b['discount'], 'rounding' => $b['rounding'], 'total' => $b['total'], 'below' => $b['below'], 'saved' => $b['saved']]);
+        return response()->json(['subtotal' => $b['subtotal'], 'discount' => $b['discount'], 'rounding' => $b['rounding'], 'total' => $b['total'],
+            // التكلفة لا تظهر لمن لا يرى التكلفة (الكاشير)
+            'below' => $this->seesCost($request) ? $b['below'] : array_map(fn ($x) => ['name' => $x['name']], $b['below']), 'saved' => $b['saved']]);
     }
 
     /** POST systempos/sales — إتمام البيع */
@@ -286,7 +288,7 @@ class SaleController extends Base
     private static function costQuery()
     {
         return DB::table('pos_sale_items as i')->leftJoin('product_variants as v', 'v.id', '=', 'i.variant_id')
-            ->selectRaw('COALESCE(SUM(COALESCE(i.unit_cost, v.cost, 0) * (i.qty - i.returned_qty)), 0) as c');
+            ->selectRaw('COALESCE(SUM(COALESCE(i.unit_cost, v.cost, 0) * '.\App\Services\Systempos\Reports::kq().'), 0) as c');
     }
 
     /** DELETE systempos/sales/{id} — حذف الفاتورة نهائياً من جذورها (المالك فقط) */

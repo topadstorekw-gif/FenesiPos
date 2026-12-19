@@ -166,7 +166,19 @@ class AuthController extends Controller
     {
         $admin = $request->user('admin');
 
-        return response()->json(['admin' => $admin->toPublic(), 'lock' => $admin->role === 'cashier' ? ['enabled' => false, 'seconds' => 60, 'locked' => false, 'has_pin' => false] : AdminLock::state($request, $admin), 'locks' => \App\Services\DevLocks::locked(), 'ui' => \App\Http\Controllers\Admin\SettingsController::dashboardLayout()]);
+        return response()->json(['admin' => $admin->toPublic(), 'lock' => $admin->role === 'cashier' ? ['enabled' => false, 'seconds' => 60, 'locked' => false, 'has_pin' => false] : AdminLock::state($request, $admin), 'locks' => \App\Services\DevLocks::locked(), 'ui' => \App\Http\Controllers\Admin\SettingsController::dashboardLayout(),
+            // كاشير/مشرف بالرمز PIN على جهاز المالك (أو جهاز مقفل بعد خروجه): اللوحة تعرض نقطة البيع فقط
+            'pos_pin' => self::posPin($request)]);
+    }
+
+    private static function posPin(Request $request): ?array
+    {
+        $u = \App\Http\Middleware\PosCashier::resolve($request);
+        if ($u) {
+            return ['role' => $u->role, 'name' => $u->name];
+        }
+
+        return \App\Http\Middleware\PosCashier::locked($request) ? ['role' => null, 'locked' => true] : null;
     }
 
     /** POST /api/admin/auth/ping  حركة من المدير (ضغط/كتابة/تمرير) تؤخر قفل اللوحة */

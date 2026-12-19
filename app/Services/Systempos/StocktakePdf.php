@@ -21,7 +21,7 @@ class StocktakePdf
             ->where('v.stock_qty', '>', 0)->where('p.is_service', false)
             ->when($used && $kind !== 'all', fn ($w) => $w->where('p.is_used', $kind === 'used'))
             ->when(! $used && $kind === 'used', fn ($w) => $w->whereRaw('1 = 0'))
-            ->orderBy('p.name_ar')->orderBy('v.name_ar')->orderBy('v.id')->limit(5000)
+            ->orderBy('p.name_ar')->orderBy('v.name_ar')->orderBy('v.id')   // كل البضاعة (كان يقف عند 5000 فينقص رأس المال)
             ->get(['p.name_ar as name', 'v.name_ar as variant', 'v.sku', 'v.stock_qty as qty', 'v.cost', 'v.price', ...($used ? ['p.is_used', 'p.used_ram'] : [])]);
         // نفس بحث الشاشة: الاسم + الخيار بدون حساسية للأحرف
         $t = mb_strtolower(trim($q));

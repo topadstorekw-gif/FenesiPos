@@ -176,11 +176,14 @@ class ReportController extends Base
     public function capitalProducts(Request $request): JsonResponse
     {
         $used = \App\Support\Has::column('products', 'is_used');
-        $rows = DB::table('product_variants as v')->join('products as p', 'p.id', '=', 'v.product_id')
+        $base = DB::table('product_variants as v')->join('products as p', 'p.id', '=', 'v.product_id')->where('v.stock_qty', '>', 0)->where('p.is_service', false);
+        // المجاميع من كل البضاعة (بدون حد)، والقائمة حتى 20000 سطر
+        $sum = (clone $base)->selectRaw('COALESCE(SUM(v.stock_qty * COALESCE(v.cost, 0)), 0) as total, COALESCE(SUM(v.stock_qty), 0) as units,
+            COUNT(CASE WHEN v.cost IS NULL THEN 1 END) as missing'.($used ? ', COALESCE(SUM(CASE WHEN p.is_used = 1 THEN v.stock_qty * COALESCE(v.cost, 0) END), 0) as used_total' : ', 0 as used_total'))->first();
+        $rows = (clone $base)
             ->leftJoin('product_images as im', fn ($j) => $j->on('im.product_id', '=', 'p.id')
                 ->whereRaw('im.id = (select id from product_images where product_id = p.id order by sort_order, id limit 1)'))
-            ->where('v.stock_qty', '>', 0)->where('p.is_service', false)
-            ->orderByRaw('v.stock_qty * COALESCE(v.cost, 0) DESC')->orderBy('p.name_ar')->limit(5000)
+            ->orderByRaw('v.stock_qty * COALESCE(v.cost, 0) DESC')->orderBy('p.name_ar')->limit(20000)
             ->get(['p.id', 'p.name_ar', 'v.name_ar as variant', 'v.stock_qty', 'v.cost', 'im.url as image', ...($used ? ['p.is_used', 'p.used_ram'] : [])]);
         $items = $rows->map(fn ($r) => [
             'id' => (int) $r->id, 'name' => $r->name_ar, 'variant' => $r->variant, 'image' => $r->image ? '/'.ltrim($r->image, '/') : null,
@@ -191,10 +194,10 @@ class ReportController extends Base
 
         return response()->json([
             'items' => $items->values(),
-            'total' => round($items->sum('capital'), 3),
-            'units' => $items->sum('qty'),
-            'used_total' => round($items->where('used', true)->sum('capital'), 3),
-            'missing_cost' => $items->whereNull('cost')->count(),
+            'total' => round((float) $sum->total, 3),
+            'units' => (int) $sum->units,
+            'used_total' => round((float) $sum->used_total, 3),
+            'missing_cost' => (int) $sum->missing,
         ]);
     }
 

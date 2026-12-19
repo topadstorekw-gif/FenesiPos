@@ -47,10 +47,27 @@
   const BASE = '/api/admin/systempos/';
   const Api = (function () {
     const cookie = n => { const m = document.cookie.match('(?:^|; )' + n + '=([^;]*)'); return m ? decodeURIComponent(m[1]) : null; };
-    async function req(method, path, body, retried) {
+    // موافقة المشرف: الخادم يرد 403 approval_required (خصم أكبر من المسموح للكاشير / مرتجع) ← رمز المشرف لهذه العملية فقط
+    function askApproval(msg) {
+      return new Promise(done => {
+        const el = document.createElement('div');
+        el.className = 'pin-lock';
+        el.innerHTML = `<form class="pin-box"><b>موافقة المشرف</b><small class="muted" style="text-align:center"></small>
+          <input class="in" type="password" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="رمز المشرف" placeholder="رمز المشرف أو المدير" style="text-align:center;font-size:20px;letter-spacing:6px">
+          <button class="btn g full">موافقة</button><button type="button" class="btn o full" data-x>إلغاء</button></form>`;
+        el.querySelector('small').textContent = msg || '';
+        (document.getElementById('pzLayer') || document.body).appendChild(el);
+        const inp = el.querySelector('input'), end = v => { el.remove(); done(v); };
+        el.querySelector('form').onsubmit = e => { e.preventDefault(); if (/^\d{4,6}$/.test(inp.value)) end(inp.value); else inp.focus(); };
+        el.querySelector('[data-x]').onclick = () => end(null);
+        setTimeout(() => inp.focus(), 30);
+      });
+    }
+    async function req(method, path, body, retried, approve) {
       const url = path.startsWith('/') ? path : BASE + path;
       const headers = { Accept: 'application/json' };
       if (S.pinToken) headers['X-POS-User'] = S.pinToken;
+      if (approve) headers['X-POS-Approve'] = approve;
       if (S.register) headers['X-POS-Register'] = S.register;
       const isForm = body instanceof FormData;
       if (method !== 'GET') {
@@ -63,7 +80,11 @@
         res = await fetch(url, { method, headers, credentials: 'same-origin', body: method === 'GET' ? undefined : isForm ? body : JSON.stringify(body || {}) });
       } catch (e) { throw new Error('تعذّر الاتصال بالخادم. تحقق من الإنترنت.'); }
       const data = await res.json().catch(() => ({}));
-      if (res.status === 419 && !retried) { await fetch('/api/csrf', { credentials: 'same-origin' }); return req(method, path, body, true); }
+      if (res.status === 419 && !retried) { await fetch('/api/csrf', { credentials: 'same-origin' }); return req(method, path, body, true, approve); }
+      if (res.status === 403 && data.error?.code === 'approval_required' && method !== 'GET' && !/preview$/.test(path)) {
+        const pin = await askApproval(data.error.message);
+        if (pin) return req(method, path, body, true, pin);
+      }
       if (res.status === 401) { location.reload(); throw new Error('انتهت الجلسة.'); }
       if (res.status === 423 && data.error?.code === 'pin_required') { S.pinToken = null; try { localStorage.removeItem('pos-pin'); } catch (e) {} window.POS?.lock?.(); }
       if (!res.ok) throw Object.assign(new Error(data.error?.message || 'حدث خطأ. حاول مرة أخرى.'), { status: res.status, fields: data.error?.fields, code: data.error?.code });

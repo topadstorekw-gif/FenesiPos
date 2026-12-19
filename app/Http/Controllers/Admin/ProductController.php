@@ -85,7 +85,7 @@ class ProductController extends Controller
                 ->whereIn('cv.product_id', (clone $src)->select('p.id'))->where('cv.stock_qty', '>', 0)
                 ->when($pos, fn ($w) => $w->where('cp.is_service', false))
                 ->selectRaw('COALESCE(SUM(CASE WHEN cv.cost > 0 THEN cv.stock_qty * cv.cost END),0) as value, COALESCE(SUM(cv.stock_qty),0) as units,
-                    COUNT(CASE WHEN cv.cost IS NULL OR cv.cost <= 0 THEN 1 END) as missing'.($pos ? ', COALESCE(SUM(CASE WHEN cp.in_dashboard = 0 AND cv.cost > 0 THEN cv.stock_qty * cv.cost END),0) as hidden' : ', 0 as hidden'))->first();
+                    COUNT(CASE WHEN cv.cost IS NULL THEN 1 END) as missing'.($pos ? ', COALESCE(SUM(CASE WHEN cp.in_dashboard = 0 AND cv.cost > 0 THEN cv.stock_qty * cv.cost END),0) as hidden' : ', 0 as hidden'))->first();
             $capital = ['value' => round((float) $c->value, 3), 'units' => (int) $c->units, 'missing_cost' => (int) $c->missing,
                 'hidden_value' => $plain ? round((float) $c->hidden, 3) : 0];
         }
@@ -183,12 +183,13 @@ class ProductController extends Controller
         }
         $skuUp = ! empty($d['sku']) ? ['sku' => $d['sku']] : [];
         $sale = isset($d['sale_price']);
-        DB::transaction(function () use ($vid, $d, $sale, $skuUp) {
+        $was = $request->input('stock_qty_was');
+        DB::transaction(function () use ($vid, $d, $sale, $skuUp, $was) {
             $before = DB::table('product_variants')->where('id', $vid)->lockForUpdate()->first();
             DB::table('product_variants')->where('id', $vid)->update([
                 'price' => $sale ? $d['sale_price'] : $d['price'],
                 'compare_at_price' => $sale ? $d['price'] : null,
-                'stock_qty' => (int) $d['stock_qty'],
+                'stock_qty' => \App\Services\Systempos\Inventory::freshQty((int) $before->stock_qty, (int) $d['stock_qty'], $was),
                 'updated_at' => now(),
             ] + $skuUp + array_intersect_key($d, ['cost' => 1]));
             \App\Services\Systempos\Inventory::compareVariant($before, (int) $vid, 'dashboard', 'dashboard');
@@ -459,7 +460,8 @@ class ProductController extends Controller
         ] + array_intersect_key($d, ['barcode' => 1, 'cost' => 1]);
         $variantId = $new ? null : DB::table('product_variants')->where('product_id', $id)->min('id');
         if ($variantId) {
-            $before = DB::table('product_variants')->find($variantId);
+            $before = DB::table('product_variants')->where('id', $variantId)->lockForUpdate()->first();
+            $variant['stock_qty'] = \App\Services\Systempos\Inventory::freshQty((int) $before->stock_qty, (int) $variant['stock_qty'], request()->input('stock_qty_was'));
             DB::table('product_variants')->where('id', $variantId)->update($variant + (! empty($d['sku']) ? ['sku' => $d['sku']] : []));
             \App\Services\Systempos\Inventory::compareVariant($before, (int) $variantId, 'dashboard', 'dashboard');
         } else {

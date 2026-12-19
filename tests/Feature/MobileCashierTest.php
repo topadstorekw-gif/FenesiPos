@@ -58,7 +58,7 @@ class MobileCashierTest extends TestCase
             ->assertJsonPath('pos.user.role', 'cashier')
             ->assertJsonPath('pos.can.see_cost', false)
             ->assertJsonPath('pos.can.void', false)
-            ->assertJsonPath('pos.can.returns', true)
+            ->assertJsonPath('pos.can.returns', false)   // المرتجع يحتاج رمز مشرف افتراضياً (pin.cashier_returns)
             ->json('pos.pages');
         $this->assertSame(['sell', 'sales', 'customers', 'search'], $me);
 

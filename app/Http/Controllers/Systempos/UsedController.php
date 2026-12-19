@@ -82,8 +82,19 @@ class UsedController extends Base
                 'name_ar' => $d['name'], 'used_ram' => $d['ram'], 'used_serials' => $d['serials'] ? implode("\n", $d['serials']) : null,
                 'warranty_months' => $d['warranty_months'], 'updated_at' => now(),
             ]);
-            DB::table('product_variants')->where('id', $v->id)->update(['price' => $d['price'], 'cost' => $d['cost'], 'barcode' => $this->barcode($d['serials'], $v->id), 'updated_at' => now()]);
+            $d['qty'] = Inventory::freshQty((int) $v->stock_qty, (int) $d['qty'], request()->input('qty_was'));
             $diff = $d['qty'] - (int) $v->stock_qty;
+            // زيادة الكمية: القطع الموجودة تبقى بتكلفتها والجديدة تدخل بسعر الشراء الجديد (متوسط مرجّح في receive)
+            // بدون زيادة: سعر الشراء المكتوب تصحيح للتكلفة ويُسجَّل في سجل الأسعار
+            $upd = ['price' => $d['price'], 'barcode' => $this->barcode($d['serials'], $v->id), 'updated_at' => now()];
+            if ($diff <= 0 || (int) $v->stock_qty <= 0 || $v->cost === null) {
+                $upd['cost'] = $d['cost'];
+            }
+            DB::table('product_variants')->where('id', $v->id)->update($upd);
+            Inventory::priceChanged($id, (int) $v->id, 'price', (float) $v->price, (float) $d['price'], 'systempos');
+            if (array_key_exists('cost', $upd)) {
+                Inventory::priceChanged($id, (int) $v->id, 'cost', $v->cost !== null ? (float) $v->cost : null, $d['cost'] !== null ? (float) $d['cost'] : null, 'systempos');
+            }
             if ($diff > 0) {
                 Inventory::receive($v->id, $diff, $d['cost'], 'manual', null, null, 'جهاز مستعمل');
             } elseif ($diff < 0) {

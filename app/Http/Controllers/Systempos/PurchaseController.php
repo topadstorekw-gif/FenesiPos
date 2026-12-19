@@ -200,7 +200,9 @@ class PurchaseController extends Base
                 if (DB::table('pos_supplier_payments')->where('purchase_id', $id)->exists()) {
                     throw ValidationException::withMessages(['purchase' => 'على الفاتورة دفعات مسجلة. احذف الدفعات أولاً من كشف حساب المورد.']);
                 }
-                $items = DB::table('pos_purchase_items')->where('purchase_id', $id)->whereNotNull('variant_id')->get();
+                // البنود المكررة لنفس المنتج تُجمع (الكمية الكلية ومتوسط تكلفتها)
+                $items = DB::table('pos_purchase_items')->where('purchase_id', $id)->whereNotNull('variant_id')->groupBy('variant_id')
+                    ->selectRaw('variant_id, MAX(name) as name, SUM(qty) as qty, SUM(qty * landed_cost) / NULLIF(SUM(qty), 0) as landed_cost')->get();
                 $short = [];
                 foreach ($items as $it) {
                     $v = DB::table('product_variants')->where('id', $it->variant_id)->lockForUpdate()->first();
@@ -214,8 +216,7 @@ class PurchaseController extends Base
                 foreach ($items as $it) {
                     $v = DB::table('product_variants')->find($it->variant_id);
                     $left = (int) $v->stock_qty - (int) $it->qty;
-                    // نعكس أثر الفاتورة على متوسط التكلفة
-                    $cost = $v->cost !== null && $left > 0 ? max(0, round(((int) $v->stock_qty * (float) $v->cost - (int) $it->qty * (float) $it->landed_cost) / $left, 3)) : $v->cost;
+                    $cost = self::reverseCost($v, (int) $it->qty, (float) $it->landed_cost, $left, $id);
                     DB::table('product_variants')->where('id', $v->id)->update(['stock_qty' => $left, 'cost' => $cost, 'updated_at' => now()]);
                     Inventory::priceChanged((int) $v->product_id, (int) $v->id, 'cost', $v->cost !== null ? (float) $v->cost : null, $cost !== null ? (float) $cost : null, 'purchase');
                     Inventory::log((int) $v->id, -(int) $it->qty, 'purchase_cancel', 'purchase', $id, $p->number, (float) $it->landed_cost);
@@ -285,6 +286,27 @@ class PurchaseController extends Base
         return response()->json(['message' => $msg, 'deleted' => $done, 'failed' => count($failed)]);
     }
 
+    /**
+     * متوسط التكلفة بعد سحب كمية فاتورة شراء ملغاة/محذوفة:
+     * - لو ما انباع شي من المنتج بعد استلامها: نعكس أثرها بالضبط (نشيل كميتها بتكلفتها)
+     * - لو انباع بعدها: القطع الباقية خليط ما نعرف أي فاتورة منه، فتبقى بالمتوسط الحالي (كان يطلع صفر أو أقل من الحقيقي)
+     */
+    private static function reverseCost(object $v, int $qty, float $landed, int $left, int $purchaseId): ?float
+    {
+        if ($v->cost === null || $left <= 0) {
+            return $v->cost !== null ? (float) $v->cost : null;
+        }
+        $in = (int) DB::table('pos_stock_movements')->where('ref_type', 'purchase')->where('ref_id', $purchaseId)->where('variant_id', $v->id)->where('qty_change', '>', 0)->min('id');
+        $soldAfter = $in && DB::table('pos_stock_movements')->where('variant_id', $v->id)->where('id', '>', $in)->where('qty_change', '<', 0)
+            ->where(fn ($w) => $w->where('ref_type', '!=', 'purchase')->orWhere('ref_id', '!=', $purchaseId)->orWhereNull('ref_type'))->exists();
+        if ($soldAfter || ! $in) {
+            return (float) $v->cost;
+        }
+        $c = ((int) $v->stock_qty * (float) $v->cost - $qty * $landed) / $left;
+
+        return $c > 0 ? round($c, 3) : (float) $v->cost;
+    }
+
     private static function purgeOne(int $id): string
     {
         return DB::transaction(function () use ($id) {
@@ -292,7 +314,8 @@ class PurchaseController extends Base
             \App\Services\Systempos\PosConfig::locked((string) $p->purchase_date) && abort(422, 'هذه الفترة مقفلة (قفل الشهر).');
             $num = $p->number ?: ('#'.$id);
             $mv = DB::table('pos_stock_movements')->where('ref_type', 'purchase')->where('ref_id', $id);
-            $landed = DB::table('pos_purchase_items')->where('purchase_id', $id)->whereNotNull('variant_id')->pluck('landed_cost', 'variant_id');
+            $landed = DB::table('pos_purchase_items')->where('purchase_id', $id)->whereNotNull('variant_id')->groupBy('variant_id')
+                ->selectRaw('variant_id, SUM(qty * landed_cost) / NULLIF(SUM(qty), 0) as c')->pluck('c', 'variant_id');
             foreach ((clone $mv)->groupBy('variant_id')->selectRaw('variant_id, SUM(qty_change) as net')->get() as $m) {
                 $net = (int) $m->net;
                 $v = $m->variant_id ? DB::table('product_variants')->where('id', $m->variant_id)->lockForUpdate()->first() : null;
@@ -301,8 +324,11 @@ class PurchaseController extends Base
                 }
                 $left = max(0, (int) $v->stock_qty - $net);
                 $lc = (float) ($landed[$v->id] ?? 0);
-                $cost = $v->cost !== null && $left > 0 && $net > 0 ? max(0, round(((int) $v->stock_qty * (float) $v->cost - $net * $lc) / $left, 3)) : $v->cost;
+                $cost = $net > 0 ? self::reverseCost($v, $net, $lc, $left, $id) : $v->cost;
                 DB::table('product_variants')->where('id', $v->id)->update(['stock_qty' => $left, 'cost' => $cost, 'updated_at' => now()]);
+                if ($cost != $v->cost) {
+                    Inventory::priceChanged((int) $v->product_id, (int) $v->id, 'cost', $v->cost !== null ? (float) $v->cost : null, $cost !== null ? (float) $cost : null, 'purchase');
+                }
             }
             $mv->delete();
             foreach (DB::table('pos_supplier_payments')->where('purchase_id', $id)->pluck('id') as $pay) {

@@ -36,7 +36,8 @@ class PosConfig
             'whatsapp_text' => "شكراً لتسوقك من {store}\nفاتورة رقم {number}\nالإجمالي: {total} د.ك\n{link}",
         ],
         // الكاشير والأمان (129–131، 167، 204، 205)
-        'pin' => ['required' => false, 'idle_minutes' => 10],
+        // cashier_discount_pct: أكبر خصم يسويه الكاشير بدون موافقة مشرف (% من سعر البيع)، cashier_returns: المرتجع بدون موافقة مشرف
+        'pin' => ['required' => false, 'idle_minutes' => 10, 'cashier_discount_pct' => 10, 'cashier_returns' => false],
         // تنبيه المالك (132) وإشعار لكل بيعة (144)
         'alerts' => ['discount_pct' => 20, 'void' => true, 'below_cost' => true, 'sale_push' => true, 'whatsapp' => false],
         // البيع (31–38)

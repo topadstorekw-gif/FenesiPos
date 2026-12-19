@@ -47,7 +47,7 @@ class SystemposExtrasTest extends TestCase
         $this->postJson(self::API."/sales/{$s['id']}/return", ['items' => [['item_id' => $item, 'qty' => 2]]])->assertStatus(422);
         $p = $this->getJson(self::API.'/reports/profit')->assertOk();
         $this->assertEquals(10, $p->json('revenue'));
-        $this->assertEquals(6, $p->json('gross_profit'));
+        $this->assertEquals(2, $p->json('gross_profit'), 'القطعة التالفة خسارة: 10 − (المباعة 4 + التالفة 4)');
         $this->getJson(self::API.'/reports/control')->assertJsonPath('activity.0.label', 'مرتجع');
     }
 

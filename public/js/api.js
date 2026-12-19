@@ -37,6 +37,10 @@ const Api = (function () {
     if (!res.ok) {
       // لوحة التحكم مقفلة بعد عدم الاستخدام (dashboard-lock.js يعرض شاشة رمز PIN)
       if (res.status === 423 && data.error?.code === 'admin_locked') window.dispatchEvent(new CustomEvent('admin:locked'));
+      // كاشير بالرمز PIN (أو جهاز مقفل بعد خروجه) خارج نقطة البيع ← شاشة البيع (فيها قفل الرمز)
+      if ((res.status === 403 && data.error?.code === 'cashier_only') || (res.status === 423 && data.error?.code === 'pin_required')) {
+        if (!/^#pos\//.test(location.hash)) { location.hash = 'pos/sell'; setTimeout(() => location.reload(), 50); }
+      }
       throw Object.assign(new Error(data.error?.message || data.message || 'حدث خطأ. حاول مرة أخرى.'), { status: res.status, fields: data.error?.fields, code: data.error?.code, email: data.error?.email, issues: data.error?.issues });
     }
     return data;
